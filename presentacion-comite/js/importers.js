@@ -1,0 +1,149 @@
+// Lectura de Excel (Ficha Potencial y Formato de Levantamiento), PDF e imágenes — todo dentro del navegador
+(function () {
+  const norm = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const val = (ws, a) => ws && ws[a] ? ws[a].v : undefined;
+  const findSheet = (wb, ...names) => {
+    for (const n of names) { const k = wb.SheetNames.find((s) => norm(s) === norm(n)); if (k) return wb.Sheets[k]; }
+    for (const n of names) { const k = wb.SheetNames.find((s) => norm(s).includes(norm(n))); if (k) return wb.Sheets[k]; }
+    return null;
+  };
+  function cellsOf(ws) {
+    const out = []; if (!ws || !ws['!ref']) return out;
+    const r = XLSX.utils.decode_range(ws['!ref']);
+    for (let R = r.s.r; R <= r.e.r; R++) for (let C = r.s.c; C <= r.e.c; C++) {
+      const a = XLSX.utils.encode_cell({ r: R, c: C }); if (ws[a] && ws[a].v !== undefined && ws[a].v !== null && ws[a].v !== '') out.push({ a, R, C, v: ws[a].v });
+    }
+    return out;
+  }
+  // lista "etiqueta / cantidad" a partir de una tabla dinámica (busca la fila de encabezado y baja hasta "Total general")
+  function pivotList(ws) {
+    const cells = cellsOf(ws); if (!cells.length) return { rows: [], total: null };
+    let start = cells.find((c) => /etiquetas de fila|^giro$/.test(norm(c.v)));
+    let col, row;
+    if (start) { col = start.C; row = start.R + 1; }
+    else { const first = cells.find((c) => typeof c.v === 'string' && typeof val(ws, XLSX.utils.encode_cell({ r: c.R, c: c.C + 1 })) === 'number'); if (!first) return { rows: [], total: null }; col = first.C; row = first.R; }
+    const rows = []; let total = null;
+    for (let R = row; R < row + 600; R++) {
+      const l = val(ws, XLSX.utils.encode_cell({ r: R, c: col })); const v = val(ws, XLSX.utils.encode_cell({ r: R, c: col + 1 }));
+      if (l === undefined && v === undefined) { if (rows.length) break; else continue; }
+      if (/total general/.test(norm(l))) { total = v; break; }
+      if (typeof v === 'number' && l !== undefined && String(l).trim()) rows.push({ l: String(l).trim(), v });
+    }
+    return { rows, total };
+  }
+
+  function readFicha(wb) {
+    const out = { tipo: 'ficha', ind: {}, gen: {}, avisos: [] };
+    const res = findSheet(wb, 'Resumen Giros');
+    if (res) {
+      out.gen.zonaExcel = val(res, 'C1'); out.gen.punto = val(res, 'G3');
+      out.ind.pobLocalidad = val(res, 'C2'); out.ind.areaHab = val(res, 'E2'); out.ind.areaViv = val(res, 'G2');
+    }
+    const ficha = findSheet(wb, 'Ficha Potencial (OC 15000)', 'Ficha Potencial');
+    if (ficha) {
+      out.ind.areaDenues = out.ind.areaDenues ?? val(ficha, 'AY3');
+      out.ind.pobLocalidad = out.ind.pobLocalidad ?? val(ficha, 'G4');
+      out.ind.areaHab = out.ind.areaHab ?? val(ficha, 'Q4'); out.ind.areaViv = out.ind.areaViv ?? val(ficha, 'AE4');
+      out.gen.punto = out.gen.punto ?? val(ficha, 'D9');
+    }
+    const g = findSheet(wb, 'Grafica x Giros');
+    if (g) { const p = pivotList(g); out.ind.giros = p.rows; if (p.total != null) out.ind.areaDenues = p.total; }
+    else if (res) { const p = pivotList(res); out.ind.giros = p.rows; }
+    const c = findSheet(wb, 'Grafica x Calle');
+    if (c) out.ind.calles = pivotList(c).rows;
+    const comp = findSheet(wb, 'Comparativo vs Prom');
+    if (comp) {
+      out.ind.prom = { denues: val(comp, 'D5'), hab: val(comp, 'D6'), viv: val(comp, 'D7') };
+      out.ind.conteo = val(comp, 'G5'); out.ind.pobMunicipio = val(comp, 'D9');
+      out.avisos.push('Revisa "Conteo físico" y "Población municipio": vienen de la hoja Comparativo vs Prom y a veces no están actualizados.');
+    }
+    return out;
+  }
+
+  function isMarked(cell) {
+    if (!cell) return false;
+    if (typeof cell.v === 'string' && /^\s*x\s*$/i.test(cell.v)) return true;
+    const s = cell.s; if (!s || !s.patternType || s.patternType === 'none') return false;
+    const fg = s.fgColor || {};
+    if (fg.rgb && /^(FF)?FFFFFF$/i.test(fg.rgb)) return false;
+    if (fg.theme === 0 && !(fg.tint < -0.1)) return false;
+    if (fg.rgb || fg.theme !== undefined || fg.indexed !== undefined) return true;
+    return false;
+  }
+  function readLev(wb) {
+    const ws = findSheet(wb, 'Nuevo Formato') || wb.Sheets[wb.SheetNames[0]];
+    const out = { tipo: 'lev', lev: { marks: {} }, avisos: [] };
+    const cells = cellsOf(ws);
+    const fmtDate = (v) => v instanceof Date ? v.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }) : (v ?? '');
+    const t = val(ws, 'C2'); if (t) out.lev.titulo = String(t).replace(/^formato de levantamiento:\s*/i, '').trim();
+    out.lev.fecha = fmtDate(val(ws, 'L5')); out.lev.zona = val(ws, 'AJ5') ?? ''; out.lev.nombre = val(ws, 'L7') ?? ''; out.lev.tipo = val(ws, 'AJ7') ?? '';
+    out.lev.dom1 = val(ws, 'D11') ?? ''; out.lev.dom2 = val(ws, 'D13') ?? ''; out.lev.dom3 = val(ws, 'D15') ?? '';
+    const o = val(ws, 'AK15'); if (o) out.lev.otroRestriccion = String(o);
+    // casillas: se verifica que la etiqueta esté junto a la casilla; si no, se busca la etiqueta en la hoja
+    for (const g of LEV_GROUPS) for (const op of g.opts) {
+      let addr = op.cell; const d = XLSX.utils.decode_cell(addr);
+      const lab = val(ws, XLSX.utils.encode_cell({ r: d.r, c: d.c + 2 }));
+      if (!lab || norm(lab).slice(0, 6) !== norm(op.k).slice(0, 6)) {
+        const hit = cells.find((c) => typeof c.v === 'string' && norm(c.v).slice(0, 8) === norm(op.k).slice(0, 8));
+        if (hit) addr = XLSX.utils.encode_cell({ r: hit.R, c: Math.max(0, hit.C - 2) });
+      }
+      if (isMarked(ws[addr])) out.lev.marks[g.key + '.' + op.k] = true;
+    }
+    for (const gg of LEV_GENERALES) {
+      if (isMarked(ws['AV' + gg.row])) out.lev.marks['gen.' + gg.k] = 'Si';
+      else if (isMarked(ws['AX' + gg.row])) out.lev.marks['gen.' + gg.k] = 'No';
+    }
+    return out;
+  }
+
+  window.Importers = {
+    async excel(file) {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { cellStyles: true, cellDates: true });
+      const names = wb.SheetNames.map(norm);
+      if (names.some((n) => n.includes('nuevo formato')) || names.includes('formato')) return readLev(wb);
+      if (names.some((n) => n.includes('ficha potencial') || n.includes('resumen giros') || n.includes('grafica x giros'))) return readFicha(wb);
+      // último intento: buscar el título del formato
+      const first = wb.Sheets[wb.SheetNames[0]];
+      if (cellsOf(first).some((c) => /formato de levantamiento/i.test(String(c.v)))) return readLev(wb);
+      return { tipo: 'desconocido', avisos: ['No reconocí este Excel. Por ahora leo la "Ficha Potencial" y el "Formato de Levantamiento".'] };
+    },
+    // Reduce la imagen para que el PDF no pese de más (máx. 2400 px por lado)
+    async image(fileOrBlob, max = 2400) {
+      const bmp = await createImageBitmap(fileOrBlob);
+      const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(bmp, 0, 0, w, h);
+      return new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.88));
+    },
+    async pdfPages(file, onProgress) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const out = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i); const vp0 = page.getViewport({ scale: 1 });
+        const scale = 2000 / Math.max(vp0.width, vp0.height); const vp = page.getViewport({ scale });
+        const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+        await page.render({ canvasContext: cx, viewport: vp }).promise;
+        out.push(await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.88)));
+        onProgress && onProgress(i, pdf.numPages);
+      }
+      return out;
+    },
+    // Tabla pegada desde Excel (columnas separadas por tabulador)
+    parsePasted(text) {
+      const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
+      const rows = [];
+      for (const l of lines) {
+        let c = l.split('\t').map((x) => x.trim());
+        if (/^concepto$/i.test(c[0]) || /^concepto$/i.test(c[1] || '')) continue;
+        if (/^\d+$/.test(c[0]) && c.length >= 6) c = c.slice(1);
+        if (/^total$/i.test(c[0]) || /^total$/i.test(c[c.length - 2] || '')) continue;
+        rows.push({ concepto: c[0] || '', unidad: c[1] || '', cantidad: c[2] || '', pu: c[3] || '', importe: c[4] || '' });
+      }
+      return rows;
+    },
+  };
+})();
