@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presentación a Comité · Expansión BAFAR</title>
+<link rel="icon" href="assets/bafar40_navy.png">
+<link rel="stylesheet" href="css/slides.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="js/schema.js"></script>
+<script src="js/store.js"></script>
+<script src="js/importers.js"></script>
+<script src="js/slides.js"></script>
+<script src="js/app.js"></script>
+<script defer src="vendor/alpine.min.js"></script>
+</head>
+<body x-data="app()" x-cloak>
+
+<header class="top">
+  <img src="assets/bafar40_white.png" class="top-logo" alt="">
+  <div class="top-t"><b>Presentación a Comité</b><span x-text="nombreProyecto()"></span></div>
+  <div class="top-sp"></div>
+  <span class="saved" x-text="guardado"></span>
+  <button class="tb" @click="verMis = !verMis">🗂️ Mis presentaciones</button>
+  <button class="tb" @click="nuevo()">＋ Nueva</button>
+  <button class="tb" @click="exportar()" title="Descarga un archivo con todo (datos e imágenes) para respaldarlo o pasarlo a otra computadora">💾 Guardar archivo</button>
+  <label class="tb" title="Abre un archivo .comite.json guardado antes">📂 Abrir archivo<input type="file" accept=".json" hidden @change="importarProyecto($event.target.files[0]); $event.target.value=''"></label>
+</header>
+
+<div class="mis" x-show="verMis" @click.outside="verMis=false" x-transition>
+  <div class="mis-h">Mis presentaciones <small>(guardadas en este navegador)</small></div>
+  <template x-for="d in drafts" :key="d.id">
+    <div class="mis-i" :class="{cur: d.id===draftId}">
+      <button class="link" @click="abrir(d.id)" x-text="d.name"></button>
+      <small x-text="new Date(d.updated).toLocaleString('es-MX')"></small>
+      <button class="mini danger" @click="borrar(d.id)">Borrar</button>
+    </div>
+  </template>
+  <div x-show="!drafts.length" class="muted">Aún no hay presentaciones guardadas.</div>
+</div>
+
+<div class="wrap">
+  <!-- Pasos -->
+  <nav class="steps">
+    <template x-for="p in pasos" :key="p.k">
+      <button class="step" :class="{on: paso===p.k}" @click="irA(p.k)"><span class="n" x-text="p.i"></span><span x-text="p.t"></span></button>
+    </template>
+    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.</div>
+  </nav>
+
+  <!-- Formulario -->
+  <main class="form" @click="if(!$event.target.closest('.slot')) activo=null">
+
+    <!-- ① GENERALES -->
+    <section x-show="paso==='generales'">
+      <h2>① Generales del sitio</h2>
+      <div class="card hint">
+        <b>Atajo:</b> arrastra aquí tus dos Excel (<i>Ficha Potencial</i> y <i>Formato de Levantamiento</i>) y la app llena todo lo que pueda: indicadores, giros, calles y las casillas del levantamiento.
+        <label class="drop" @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')"
+          @drop.prevent="$el.classList.remove('drag'); importarExcel([...$event.dataTransfer.files])">
+          📊 Arrastra los Excel aquí o <u>da clic para elegirlos</u>
+          <input type="file" accept=".xlsx,.xlsm,.xls" multiple hidden @change="importarExcel([...$event.target.files]); $event.target.value=''">
+        </label>
+      </div>
+
+      <div class="card">
+        <label class="lbl">¿Para qué marca es?</label>
+        <div class="seg big">
+          <button :class="{on: s.marca==='CMT'}" @click="cambiarMarca('CMT')"><img src="assets/logo_carnemart.png"> Carnemart</button>
+          <button :class="{on: s.marca==='LP'}" @click="cambiarMarca('LP')"><img src="assets/logo_lapastora.png"> La Pastora</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Portada</h3>
+        <div class="grid2">
+          <label class="f">Línea 1 (zona)<input x-model="s.portada.zona" placeholder="Zona Carnemart"></label>
+          <label class="f">Línea 2 (municipio, estado)<input x-model="s.portada.plaza" placeholder="Xoxocotlán, Oaxaca"></label>
+          <label class="f">Línea 3 (nombre del punto)<input x-model="s.portada.punto" placeholder="P. Xoxocotlán Santa Cruz"></label>
+          <label class="f">Título en la barra de cada lámina
+            <input x-model="s.tituloLamina" :placeholder="titulo">
+            <small>Si lo dejas vacío se usa: <b x-text="titulo"></b></small></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Logos de la barra inferior</h3>
+        <p class="muted">Marca los logos que aparecen abajo en las láminas (máximo 5 para que quepan bien).</p>
+        <div class="logos-pick">
+          <template x-for="l in LOGOS" :key="l.k">
+            <label class="lp" :class="{on: s.footerLogos.includes(l.k)}">
+              <input type="checkbox" :value="l.k" x-model="s.footerLogos"><img :src="l.f"><span x-text="l.t"></span>
+            </label>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② CONDICIONES -->
+    <section x-show="paso==='condiciones'">
+      <h2>② Condiciones generales</h2>
+      <div class="card">
+        <label class="lbl">Tipo de operación</label>
+        <div class="seg">
+          <button :class="{on: s.cond.operacion==='Arrendamiento'}" @click="s.cond.operacion='Arrendamiento'">Arrendamiento</button>
+          <button :class="{on: s.cond.operacion==='Compra'}" @click="s.cond.operacion='Compra'">Compra</button>
+        </div>
+        <div class="grid3">
+          <label class="f">Vigencia<input x-model="s.cond.vigencia" placeholder="10 años"></label>
+          <label class="f">Periodo de gracia<input x-model="s.cond.gracia" placeholder="2 Meses"></label>
+          <label class="f">Renta anticipada<input x-model="s.cond.anticipada" placeholder="2"></label>
+          <label class="f">Depósito en garantía<input x-model="s.cond.deposito" placeholder="2"></label>
+          <label class="f">Incremento anual<input x-model="s.cond.incremento" placeholder="INPC"></label>
+        </div>
+      </div>
+      <div class="card">
+        <h3 x-text="s.cond.operacion==='Compra' ? 'Precio' : 'Renta mensual'"></h3>
+        <div class="grid2">
+          <label class="f">Lo que pedían originalmente ($)<input x-model="s.cond.rentaOriginal" inputmode="decimal" placeholder="180000"></label>
+          <label class="f">Lo que se negoció ($)<input x-model="s.cond.rentaNegociada" inputmode="decimal" placeholder="165000"></label>
+        </div>
+        <div class="preview-line" x-show="slideHelpers.rentaTexto(s)" x-html="'Así se verá: ' + slideHelpers.rentaTexto(s)"></div>
+        <label class="f">Otras condiciones (una por renglón, opcional)<textarea rows="2" x-model="s.cond.otros" placeholder="Ej. Contrato con opción a compra"></textarea></label>
+      </div>
+      <div class="card">
+        <h3>Estrategia de crecimiento</h3>
+        <div class="matpick">
+          <template x-for="e in ESTRATEGIAS" :key="e.k">
+            <button :class="['mp-'+e.k, {on: s.cond.estrategia===e.k}]" @click="s.cond.estrategia=e.k"><b x-text="e.t"></b><small x-text="e.d"></small></button>
+          </template>
+        </div>
+      </div>
+      <div class="nav-btm"><button class="btn" @click="irA('levantamiento')">Siguiente: Levantamiento →</button></div>
+    </section>
+
+    <!-- ③ LEVANTAMIENTO -->
+    <section x-show="paso==='levantamiento'">
+      <h2>③ Formato de levantamiento</h2>
+      <div class="card hint">
+        ¿Ya lo tienes en Excel? Arrástralo aquí y se marcan las casillas solas.
+        <label class="drop" @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')"
+          @drop.prevent="$el.classList.remove('drag'); importarExcel([...$event.dataTransfer.files])">
+          📊 Formato de Levantamiento (.xlsx) — arrastra o <u>da clic</u>
+          <input type="file" accept=".xlsx,.xlsm,.xls" hidden @change="importarExcel([...$event.target.files]); $event.target.value=''">
+        </label>
+      </div>
+      <div class="card">
+        <div class="grid2">
+          <label class="f">Fecha de solicitud<input x-model="s.lev.fecha" placeholder="25/10/2026"></label>
+          <label class="f">Zona<input x-model="s.lev.zona" placeholder="CENTRO"></label>
+          <label class="f">Nombre de la tienda<input x-model="s.lev.nombre"></label>
+          <label class="f">Tipo de tienda<input x-model="s.lev.tipo" placeholder="LP / CarneMart Tipo B"></label>
+        </div>
+        <label class="f">Domicilio (3 renglones)</label>
+        <div class="grid3"><input x-model="s.lev.dom1" placeholder="Calle y número"><input x-model="s.lev.dom2" placeholder="Colonia, CP"><input x-model="s.lev.dom3" placeholder="Municipio, Estado"></div>
+      </div>
+      <div class="card">
+        <p class="muted">Da clic en cada opción para marcarla o desmarcarla.</p>
+        <div class="levpick">
+          <template x-for="g in LEV_GROUPS" :key="g.key">
+            <div class="lpg"><div class="lpg-t" x-text="g.title"></div>
+              <template x-for="o in g.opts" :key="o.k">
+                <button class="chip" :class="{on: s.lev.marks[g.key+'.'+o.k]}" @click="setMark(g.key+'.'+o.k, true)" x-text="o.k"></button>
+              </template>
+              <template x-if="g.key==='restricciones' && s.lev.marks['restricciones.Otro']"><input class="sm" x-model="s.lev.otroRestriccion" placeholder="¿Cuál?"></template>
+            </div>
+          </template>
+          <div class="lpg"><div class="lpg-t">Generales</div>
+            <template x-for="g in LEV_GENERALES" :key="g.k">
+              <div class="sino"><span x-text="g.k"></span>
+                <button class="chip" :class="{on: s.lev.marks['gen.'+g.k]==='Si'}" @click="setMark('gen.'+g.k,'Si')">Sí</button>
+                <button class="chip" :class="{on: s.lev.marks['gen.'+g.k]==='No'}" @click="setMark('gen.'+g.k,'No')">No</button></div>
+            </template>
+          </div>
+        </div>
+        <label class="chk"><input type="checkbox" x-model="s.lev.incluirOperaciones"> Incluir el recuadro de <b>Operaciones</b> (consideraciones CM / Pastora / Mercado)</label>
+        <div class="levpick" x-show="s.lev.incluirOperaciones">
+          <template x-for="g in LEV_OPERACIONES" :key="g.key">
+            <div class="lpg"><div class="lpg-t" x-text="g.title"></div>
+              <template x-for="o in g.opts" :key="o"><button class="chip" :class="{on: s.lev.marks[g.key+'.'+o]}" @click="setMark(g.key+'.'+o, true)" x-text="o"></button></template>
+            </div>
+          </template>
+        </div>
+      </div>
+      <div class="nav-btm"><button class="btn" @click="irA('mapas')">Siguiente: Localización y mapas →</button></div>
+    </section>
+
+    <!-- ④ MAPAS -->
+    <section x-show="paso==='mapas'">
+      <h2>④ Localización y mapas</h2>
+      <p class="muted">Aquí van las capturas de Google Earth, NSE y DENUE. Cada recuadro es una lámina. Para cada una: <b>clic en el recuadro → Ctrl+V</b> (si copiaste la captura) o arrastra el archivo.</p>
+      <template x-for="(m, i) in s.mapas" :key="i">
+        <div class="card lam" :class="{off: !m.incluir}">
+          <div class="lam-h">
+            <span class="lam-n" x-text="'Lámina ' + (i+1)"></span>
+            <input class="lam-t" x-model="m.titulo" list="dl-mapas" placeholder="Título (segundo renglón de la barra)">
+            <label class="chk sm"><input type="checkbox" x-model="m.incluir"> Incluir</label>
+            <button class="mini" @click="mover(s.mapas,i,-1)" title="Subir">▲</button><button class="mini" @click="mover(s.mapas,i,1)" title="Bajar">▼</button>
+            <button class="mini danger" @click="eliminar(s.mapas,i)">🗑</button>
+          </div>
+          <div class="slots" :class="'n'+m.imgs.length">
+            <template x-for="(id, j) in m.imgs" :key="j"><div class="slot " :class="{act: esActivo(m.imgs,j), has: U(m.imgs[j])}" @click="seleccionar(m.imgs,j)"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,m.imgs,j)">
+  <template x-if="U(m.imgs[j])"><img :src="U(m.imgs[j])"></template>
+  <div class="slot-ph" x-show="!U(m.imgs[j])"><b>Imagen</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(m.imgs[j])">Imagen</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(m.imgs,j)">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="m.imgs[j]" @click.stop="quitar(m.imgs,j)">✕ Quitar</button></div>
+</div></template>
+          </div>
+          <div class="lam-f">
+            <button class="mini" x-show="m.imgs.length<2" @click="m.imgs.push(null)">＋ Segunda imagen al lado</button>
+            <button class="mini" x-show="m.imgs.length>1" @click="m.imgs.pop()">− Quitar la segunda imagen</button>
+            <span class="seg sm"><button :class="{on: m.ajuste!=='llenar'}" @click="m.ajuste='completa'">Mostrar completa</button><button :class="{on: m.ajuste==='llenar'}" @click="m.ajuste='llenar'">Llenar la lámina</button></span>
+          </div>
+        </div>
+      </template>
+      <datalist id="dl-mapas"><template x-for="t in MAPA_TIPOS"><option :value="t"></option></template></datalist>
+      <div class="add-row">
+        <select @change="if($event.target.value){agregarLamina(s.mapas,$event.target.value); $event.target.value=''}">
+          <option value="">＋ Agregar lámina de…</option><template x-for="t in MAPA_TIPOS"><option :value="t" x-text="t"></option></template><option value="Lámina">Otra (escribo el título)</option>
+        </select>
+      </div>
+      <div class="nav-btm"><button class="btn" @click="irA('indicadores')">Siguiente: Indicadores →</button></div>
+    </section>
+
+    <!-- ⑤ INDICADORES -->
+    <section x-show="paso==='indicadores'">
+      <h2>⑤ Indicadores</h2>
+      <div class="card hint">
+        Arrastra la <b>Ficha Potencial</b> (.xlsx) y se llenan las tablas y gráficas solas.
+        <label class="drop" @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')"
+          @drop.prevent="$el.classList.remove('drag'); importarExcel([...$event.dataTransfer.files])">
+          📊 Ficha Potencial (.xlsx) — arrastra o <u>da clic</u>
+          <input type="file" accept=".xlsx,.xlsm,.xls" hidden @change="importarExcel([...$event.target.files]); $event.target.value=''">
+        </label>
+      </div>
+      <div class="card">
+        <h3>Comparativo de datos (1.5 km)</h3>
+        <table class="edit">
+          <tr><th></th><th>Prom. CMT</th><th>Área a 1.5 km del punto</th><th>Conteo físico</th></tr>
+          <tr><td>Total Denues</td><td><input x-model="s.ind.prom.denues"></td><td><input x-model="s.ind.area.denues"></td><td><input x-model="s.ind.conteo"></td></tr>
+          <tr><td>Total Habitantes</td><td><input x-model="s.ind.prom.hab"></td><td><input x-model="s.ind.area.hab"></td><td></td></tr>
+          <tr><td>Total Viviendas</td><td><input x-model="s.ind.prom.viv"></td><td><input x-model="s.ind.area.viv"></td><td></td></tr>
+          <tr><td>Población localidad</td><td><input x-model="s.ind.pobLocalidad"></td><td></td><td></td></tr>
+          <tr><td>Población municipio</td><td><input x-model="s.ind.pobMunicipio"></td><td></td><td></td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Imágenes del lado derecho <small class="muted">(mapa del polígono, análisis NSE, análisis de sitio)</small></h3>
+        <div class="slots n2"><div class="slot " :class="{act: esActivo(s.ind,'imgA'), has: U(s.ind['imgA'])}" @click="seleccionar(s.ind,'imgA')"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,s.ind,'imgA')">
+  <template x-if="U(s.ind['imgA'])"><img :src="U(s.ind['imgA'])"></template>
+  <div class="slot-ph" x-show="!U(s.ind['imgA'])"><b>Arriba (o una sola alta)</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(s.ind['imgA'])">Arriba (o una sola alta)</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(s.ind,'imgA')">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="s.ind['imgA']" @click.stop="quitar(s.ind,'imgA')">✕ Quitar</button></div>
+</div><div class="slot " :class="{act: esActivo(s.ind,'imgB'), has: U(s.ind['imgB'])}" @click="seleccionar(s.ind,'imgB')"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,s.ind,'imgB')">
+  <template x-if="U(s.ind['imgB'])"><img :src="U(s.ind['imgB'])"></template>
+  <div class="slot-ph" x-show="!U(s.ind['imgB'])"><b>Abajo</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(s.ind['imgB'])">Abajo</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(s.ind,'imgB')">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="s.ind['imgB']" @click.stop="quitar(s.ind,'imgB')">✕ Quitar</button></div>
+</div></div>
+      </div>
+      <div class="card">
+        <div class="row-h"><h3>Giros <small class="muted" x-text="s.ind.giros.length + ' renglones'"></small></h3>
+          <label class="chk sm"><input type="checkbox" x-model="s.incluir.indicadores"> Incluir lámina</label></div>
+        <div class="scroll-tbl"><table class="edit">
+          <template x-for="(r,i) in s.ind.giros" :key="i"><tr><td><input x-model="r.l"></td><td class="w80"><input x-model.number="r.v"></td><td class="w30"><button class="mini danger" @click="s.ind.giros.splice(i,1)">✕</button></td></tr></template>
+        </table></div>
+        <button class="mini" @click="s.ind.giros.push({l:'',v:0})">＋ Agregar giro</button>
+      </div>
+      <div class="card">
+        <div class="row-h"><h3>Principales avenidas <small class="muted" x-text="s.ind.calles.length + ' calles'"></small></h3>
+          <label class="chk sm"><input type="checkbox" x-model="s.incluir.calles"> Incluir lámina</label></div>
+        <div class="grid2">
+          <label class="f">¿Cuántas calles mostrar?<input type="number" min="5" max="30" x-model="s.ind.callesTop"></label>
+          <label class="f">Resaltar en amarillo la calle que contenga…<input x-model="s.ind.resaltarCalle" placeholder="CALZADA DE GUADALUPE"></label>
+        </div>
+        <label class="chk"><input type="checkbox" x-model="s.ind.mismasImgs"> Usar las mismas imágenes de la derecha que en Indicadores</label>
+        <div class="slots n2" x-show="!s.ind.mismasImgs"><div class="slot " :class="{act: esActivo(s.ind,'imgA2'), has: U(s.ind['imgA2'])}" @click="seleccionar(s.ind,'imgA2')"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,s.ind,'imgA2')">
+  <template x-if="U(s.ind['imgA2'])"><img :src="U(s.ind['imgA2'])"></template>
+  <div class="slot-ph" x-show="!U(s.ind['imgA2'])"><b>Arriba</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(s.ind['imgA2'])">Arriba</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(s.ind,'imgA2')">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="s.ind['imgA2']" @click.stop="quitar(s.ind,'imgA2')">✕ Quitar</button></div>
+</div><div class="slot " :class="{act: esActivo(s.ind,'imgB2'), has: U(s.ind['imgB2'])}" @click="seleccionar(s.ind,'imgB2')"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,s.ind,'imgB2')">
+  <template x-if="U(s.ind['imgB2'])"><img :src="U(s.ind['imgB2'])"></template>
+  <div class="slot-ph" x-show="!U(s.ind['imgB2'])"><b>Abajo</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(s.ind['imgB2'])">Abajo</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(s.ind,'imgB2')">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="s.ind['imgB2']" @click.stop="quitar(s.ind,'imgB2')">✕ Quitar</button></div>
+</div></div>
+        <details><summary>Ver / editar calles</summary>
+          <div class="scroll-tbl"><table class="edit">
+            <template x-for="(r,i) in s.ind.calles" :key="i"><tr><td><input x-model="r.l"></td><td class="w80"><input x-model.number="r.v"></td><td class="w30"><button class="mini danger" @click="s.ind.calles.splice(i,1)">✕</button></td></tr></template>
+          </table></div>
+          <button class="mini" @click="s.ind.calles.push({l:'',v:0})">＋ Agregar calle</button>
+        </details>
+      </div>
+      <div class="nav-btm"><button class="btn" @click="irA('inmueble')">Siguiente: El inmueble →</button></div>
+    </section>
+
+    <!-- ⑥ INMUEBLE -->
+    <section x-show="paso==='inmueble'">
+      <h2>⑥ El inmueble</h2>
+      <div class="card">
+        <div class="row-h"><h3>Características</h3><label class="chk sm"><input type="checkbox" x-model="s.incluir.caracteristicas"> Incluir</label></div>
+        <div class="grid3">
+          <label class="f">Tipo de operación<input x-model="s.inm.operacion" :placeholder="s.cond.operacion==='Compra'?'Compra':'Renta'"></label>
+          <label class="f">Superficie actual<input x-model="s.inm.superficie" placeholder="600 mt2 (Aprox)"></label>
+          <label class="f">Frente<input x-model="s.inm.frente" placeholder="18.00 mt"></label>
+          <label class="f">Fondo<input x-model="s.inm.fondo" placeholder="30.00 mt"></label>
+        </div>
+        <label class="f">Liga de Google Maps<input x-model="s.inm.ubicacion" placeholder="https://maps.app.goo.gl/…"></label>
+      </div>
+      <div class="card">
+        <h3>Fotos</h3>
+        <div class="slots n3"><div class="slot " :class="{act: esActivo(s.inm,'imgSat'), has: U(s.inm['imgSat'])}" @click="seleccionar(s.inm,'imgSat')"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,s.inm,'imgSat')">
+  <template x-if="U(s.inm['imgSat'])"><img :src="U(s.inm['imgSat'])"></template>
+  <div class="slot-ph" x-show="!U(s.inm['imgSat'])"><b>Satelital con polígono</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(s.inm['imgSat'])">Satelital con polígono</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(s.inm,'imgSat')">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="s.inm['imgSat']" @click.stop="quitar(s.inm,'imgSat')">✕ Quitar</button></div>
+</div><div class="slot " :class="{act: esActivo(s.inm,'img1'), has: U(s.inm['img1'])}" @click="seleccionar(s.inm,'img1')"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,s.inm,'img1')">
+  <template x-if="U(s.inm['img1'])"><img :src="U(s.inm['img1'])"></template>
+  <div class="slot-ph" x-show="!U(s.inm['img1'])"><b>Foto 1 (derecha arriba)</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(s.inm['img1'])">Foto 1 (derecha arriba)</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(s.inm,'img1')">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="s.inm['img1']" @click.stop="quitar(s.inm,'img1')">✕ Quitar</button></div>
+</div><div class="slot " :class="{act: esActivo(s.inm,'img2'), has: U(s.inm['img2'])}" @click="seleccionar(s.inm,'img2')"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,s.inm,'img2')">
+  <template x-if="U(s.inm['img2'])"><img :src="U(s.inm['img2'])"></template>
+  <div class="slot-ph" x-show="!U(s.inm['img2'])"><b>Foto 2 (derecha abajo)</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(s.inm['img2'])">Foto 2 (derecha abajo)</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(s.inm,'img2')">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="s.inm['img2']" @click.stop="quitar(s.inm,'img2')">✕ Quitar</button></div>
+</div></div>
+      </div>
+      <div class="card">
+        <h3>Fotos adicionales del entorno <small class="muted">(se acomodan de 4 en 4 por lámina)</small></h3>
+        <div class="thumbs">
+          <template x-for="(id,i) in s.inm.fotosExtra" :key="id+i"><div class="th"><img :src="U(id)"><button class="mini danger" @click="s.inm.fotosExtra.splice(i,1)">✕</button></div></template>
+          <button class="th add" @click="agregarFotos(s.inm.fotosExtra)">＋<br>Agregar fotos</button>
+        </div>
+      </div>
+      <div class="nav-btm"><button class="btn" @click="irA('viabilidad')">Siguiente: Viabilidad →</button></div>
+    </section>
+
+    <!-- ⑦ VIABILIDAD -->
+    <section x-show="paso==='viabilidad'">
+      <h2>⑦ Viabilidad financiera</h2>
+      <div class="card hint">
+        Pega aquí las capturas de tu <b>Plataforma</b> (Panorama Expansión, Expediente final, curva, estado de resultados).
+        Si tienes el expediente en <b>PDF</b>, cada página se vuelve una lámina:
+        <label class="drop" @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')"
+          @drop.prevent="$el.classList.remove('drag'); [...$event.dataTransfer.files].filter(f=>/pdf$/i.test(f.name)).forEach(f=>importarPdf(f,'viab'))">
+          📄 Arrastra el PDF o <u>da clic</u>
+          <input type="file" accept="application/pdf" hidden @change="importarPdf($event.target.files[0],'viab'); $event.target.value=''">
+        </label>
+      </div>
+      <template x-for="(m, i) in s.viab" :key="i">
+        <div class="card lam" :class="{off: !m.incluir}">
+          <div class="lam-h">
+            <span class="lam-n" x-text="'Lámina ' + (i+1)"></span>
+            <input class="lam-t" x-model="m.titulo" list="dl-viab" placeholder="Título (opcional)">
+            <label class="chk sm"><input type="checkbox" x-model="m.incluir"> Incluir</label>
+            <button class="mini" @click="mover(s.viab,i,-1)">▲</button><button class="mini" @click="mover(s.viab,i,1)">▼</button>
+            <button class="mini danger" @click="eliminar(s.viab,i)">🗑</button>
+          </div>
+          <div class="slots" :class="'n'+m.imgs.length"><template x-for="(id, j) in m.imgs" :key="j"><div class="slot " :class="{act: esActivo(m.imgs,j), has: U(m.imgs[j])}" @click="seleccionar(m.imgs,j)"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,m.imgs,j)">
+  <template x-if="U(m.imgs[j])"><img :src="U(m.imgs[j])"></template>
+  <div class="slot-ph" x-show="!U(m.imgs[j])"><b>Imagen</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(m.imgs[j])">Imagen</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(m.imgs,j)">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="m.imgs[j]" @click.stop="quitar(m.imgs,j)">✕ Quitar</button></div>
+</div></template></div>
+          <div class="lam-f">
+            <label class="chk sm"><input type="checkbox" x-model="m.sinBarra"> Sin barra de logos (página completa)</label>
+            <button class="mini" @click="m.callouts.push({texto:'',resaltar:false})">＋ Recuadro de texto a la derecha</button>
+          </div>
+          <template x-for="(c, k) in m.callouts" :key="k">
+            <div class="callrow">
+              <textarea rows="2" x-model="c.texto" :placeholder="c.auto==='renta' ? (rentaCallout() || 'Reducción de $25,000 de renta') + '  (se llena solo con la renta)' : 'Ej. Utilidad de $336,246'"></textarea>
+              <label class="chk sm"><input type="checkbox" x-model="c.resaltar"> Fondo amarillo</label>
+              <button class="mini danger" @click="m.callouts.splice(k,1)">✕</button>
+            </div>
+          </template>
+        </div>
+      </template>
+      <datalist id="dl-viab"><template x-for="t in VIAB_TIPOS"><option :value="t"></option></template></datalist>
+      <div class="add-row"><button class="btn ghost" @click="agregarLamina(s.viab,'')">＋ Agregar lámina</button></div>
+      <div class="nav-btm"><button class="btn" @click="irA('construccion')">Siguiente: Construcción →</button></div>
+    </section>
+
+    <!-- ⑧ CONSTRUCCIÓN -->
+    <section x-show="paso==='construccion'">
+      <h2>⑧ Construcción</h2>
+      <div class="card">
+        <label class="lbl">¿Qué tipo de inmueble es? <small class="muted">(cambia las láminas de esta sección)</small></label>
+        <div class="seg big">
+          <button :class="{on: s.cons.tipo==='Terreno'}" @click="aplicarPlantillaCons('Terreno')">🏗️ Terreno</button>
+          <button :class="{on: s.cons.tipo==='Local'}" @click="aplicarPlantillaCons('Local')">🏬 Local</button>
+          <button :class="{on: s.cons.tipo==='Ninguna'}" @click="aplicarPlantillaCons('Ninguna')">🚫 Sin sección</button>
+        </div>
+        <label class="f" x-show="s.cons.tipo!=='Ninguna'">Título de estas láminas<input x-model="s.cons.titulo" :placeholder="slideHelpers.tituloCons(s)"></label>
+      </div>
+      <template x-if="s.cons.tipo!=='Ninguna'"><div>
+        <div class="card hint">
+          ¿Proyectos te mandó su presentación en PDF? Arrástrala y cada página se agrega como lámina al final de esta sección.
+          <label class="drop" @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')"
+            @drop.prevent="$el.classList.remove('drag'); [...$event.dataTransfer.files].filter(f=>/pdf$/i.test(f.name)).forEach(f=>importarPdf(f,'cons'))">
+            📄 PDF de Proyectos — arrastra o <u>da clic</u>
+            <input type="file" accept="application/pdf" hidden @change="importarPdf($event.target.files[0],'cons'); $event.target.value=''">
+          </label>
+        </div>
+        <p class="muted">Las láminas sin fotos ni notas <b>no</b> salen en el PDF.</p>
+        <template x-for="(m, i) in s.cons.slides" :key="i">
+          <div class="card lam" :class="{off: !m.incluir}">
+            <div class="lam-h">
+              <span class="lam-n" x-text="m.sec"></span><b class="lam-lab" x-text="m.lab"></b>
+              <label class="chk sm"><input type="checkbox" x-model="m.incluir"> Incluir</label>
+              <template x-if="m.pdf"><span><button class="mini" @click="mover(s.cons.slides,i,-1)">▲</button><button class="mini" @click="mover(s.cons.slides,i,1)">▼</button><button class="mini danger" @click="s.cons.slides.splice(i,1)">🗑</button></span></template>
+            </div>
+            <div class="slots" :class="'n'+Math.min(m.imgs.length,4)"><template x-for="(id, j) in m.imgs" :key="j"><div class="slot " :class="{act: esActivo(m.imgs,j), has: U(m.imgs[j])}" @click="seleccionar(m.imgs,j)"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,m.imgs,j)">
+  <template x-if="U(m.imgs[j])"><img :src="U(m.imgs[j])"></template>
+  <div class="slot-ph" x-show="!U(m.imgs[j])"><b>Imagen</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(m.imgs[j])">Imagen</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(m.imgs,j)">📁 Elegir archivo</button>
+  <button type="button" class="mini danger" x-show="m.imgs[j]" @click.stop="quitar(m.imgs,j)">✕ Quitar</button></div>
+</div></template></div>
+            <template x-if="!m.pdf"><div>
+              <div class="lam-f"><button class="mini" x-show="m.imgs.length<4" @click="m.imgs.push(null)">＋ Otra imagen</button><button class="mini" x-show="m.imgs.length>1" @click="m.imgs.pop()">− Una imagen menos</button>
+                <span class="seg sm"><button :class="{on: m.ajuste!=='llenar'}" @click="m.ajuste='completa'">Completa</button><button :class="{on: m.ajuste==='llenar'}" @click="m.ajuste='llenar'">Llenar</button></span></div>
+              <textarea rows="3" x-model="m.notas" placeholder="Notas / consideraciones (opcional). Empieza un renglón con - para hacer viñeta.&#10;Ej.: - Se tendrían que demoler 5 árboles grandes."></textarea>
+            </div></template>
+          </div>
+        </template>
+        <div class="card">
+          <h3 x-text="s.cons.tabla.titulo || (s.cons.tipo==='Local' ? '6. Proyección; Adecuaciones preliminares.' : '6. Proyección; Extras preliminares.')"></h3>
+          <label class="f">Título de la tabla<input x-model="s.cons.tabla.titulo" :placeholder="s.cons.tipo==='Local' ? '6. Proyección; Adecuaciones preliminares.' : '6. Proyección; Extras preliminares.'"></label>
+          <div class="paste">
+            <b>Pegar desde Excel:</b> en tu Excel selecciona las columnas <i>Concepto · Unidad · Cantidad · P.U. · Importe</i>, cópialas (<kbd>Ctrl</kbd>+<kbd>C</kbd>), da clic en el cuadro de abajo y pega (<kbd>Ctrl</kbd>+<kbd>V</kbd>).
+            <textarea rows="2" x-model="pegarTabla" placeholder="Pega aquí…" @paste="$nextTick(() => pegarExtras())"></textarea>
+          </div>
+          <div class="scroll-tbl"><table class="edit">
+            <tr><th>#</th><th>Concepto</th><th>Unidad</th><th>Cantidad</th><th>P.U.</th><th>Importe</th><th></th></tr>
+            <template x-for="(r,i) in s.cons.tabla.rows" :key="i"><tr>
+              <td x-text="i+1"></td><td><textarea rows="1" x-model="r.concepto"></textarea></td><td class="w60"><input x-model="r.unidad"></td>
+              <td class="w80"><input x-model="r.cantidad"></td><td class="w80"><input x-model="r.pu"></td>
+              <td class="w100"><input x-model="r.importe" :placeholder="money(slideHelpers.importe({cantidad:r.cantidad,pu:r.pu}))"></td>
+              <td class="w30"><button class="mini danger" @click="s.cons.tabla.rows.splice(i,1)">✕</button></td></tr></template>
+          </table></div>
+          <div class="row-h"><button class="mini" @click="s.cons.tabla.rows.push({concepto:'',unidad:'',cantidad:'',pu:'',importe:''})">＋ Agregar concepto</button>
+            <b>Total: <span x-text="money(totalExtras())"></span></b></div>
+          <div class="grid2">
+            <label class="f">Nota al final<input x-model="s.cons.tabla.nota"></label>
+            <label class="f">Conceptos por lámina<input type="number" min="3" max="14" x-model="s.cons.tabla.porLamina"></label>
+          </div>
+        </div>
+      </div></template>
+      <div class="nav-btm"><button class="btn" @click="irA('generar')">Siguiente: Revisar y generar →</button></div>
+    </section>
+
+    <!-- ⑨ GENERAR -->
+    <section x-show="paso==='generar'">
+      <h2>⑨ Revisar y generar el PDF</h2>
+      <div class="card">
+        <div class="big-n"><b x-text="laminas.length"></b> láminas listas</div>
+        <div class="muted">Nombre del archivo: <code x-text="nombreArchivo() + '.pdf'"></code></div>
+        <button class="btn huge" @click="ayudaPdf = true">📄 Generar PDF</button>
+      </div>
+      <div class="card hint">Revisa las láminas a la derecha. Si algo no te gusta, regresa al paso con los botones de la izquierda; los cambios se ven al instante.</div>
+    </section>
+  </main>
+
+  <!-- Vista previa -->
+  <aside class="prev" x-ref="prev">
+    <div class="prev-h"><b>Vista previa</b> <span class="muted" x-text="laminasPaso.length + ' lámina(s) de este paso'"></span>
+      <span class="zoom"><button class="mini" @click="zoom=Math.max(.2,zoom-.05)">−</button><button class="mini" @click="zoom=Math.min(1,zoom+.05)">＋</button></span></div>
+    <div class="prev-list">
+      <template x-for="(l, i) in laminasPaso" :key="l.key + i">
+        <div class="pv-wrap" :style="`width:${1333*zoom}px;height:${750*zoom}px`">
+          <div class="pv-inner" :style="`transform:scale(${zoom})`" x-html="l.html"></div>
+        </div>
+      </template>
+      <div class="muted pad" x-show="!laminasPaso.length">Todavía no hay láminas en este paso. Llena los datos o agrega imágenes y aparecerán aquí.</div>
+    </div>
+  </aside>
+</div>
+
+<!-- Ventana de ayuda para guardar el PDF -->
+<div class="modal" x-show="ayudaPdf" x-transition @keydown.escape.window="ayudaPdf=false">
+  <div class="modal-c">
+    <h3>Así se guarda tu PDF</h3>
+    <p>Al dar clic en <b>Continuar</b> se abre la ventana de impresión. Ahí haz esto:</p>
+    <ol class="steps-ol">
+      <li>En <b>Destino</b> (arriba a la derecha) elige <b>“Guardar como PDF”</b>.</li>
+      <li>Abre <b>Más opciones</b> y revisa que <b>Márgenes</b> diga <b>“Ninguno”</b> y que <b>“Gráficos de fondo”</b> esté palomeado.</li>
+      <li>Da clic en el botón azul <b>Guardar</b> y elige la carpeta. El nombre ya viene puesto.</li>
+    </ol>
+    <p class="muted">Funciona mejor en Google Chrome o Microsoft Edge.</p>
+    <div class="row-h"><button class="btn ghost" @click="ayudaPdf=false">Cancelar</button><button class="btn" @click="generarPdf()">Continuar →</button></div>
+  </div>
+</div>
+
+<div class="toast" :class="avisoTipo" x-show="aviso" x-transition @click="aviso=''"><pre x-text="aviso"></pre></div>
+<div class="busy" x-show="ocupado" x-transition><div class="spin"></div><span x-text="ocupado"></span></div>
+<div id="print-root"></div>
+</body>
+</html>
