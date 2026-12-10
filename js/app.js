@@ -1,0 +1,255 @@
+// Lógica del formulario (Alpine.js)
+function nuevoEstado() {
+  return {
+    v: 1, marca: 'CMT',
+    portada: { zona: 'Zona Carnemart', plaza: '', punto: '' },
+    tituloLamina: '',
+    footerLogos: ['carnemart', 'lapastora', 'valley', 'meatmarket', 'casahernandez'],
+    incluir: { portada: true, condiciones: true, indicadores: true, calles: true, caracteristicas: true },
+    cond: { operacion: 'Arrendamiento', vigencia: '10 años', gracia: '', anticipada: '', deposito: '', incremento: 'INPC',
+      rentaOriginal: '', rentaNegociada: '', otros: '', estrategia: 'crecer' },
+    lev: { titulo: '', fecha: '', zona: '', nombre: '', tipo: '', dom1: '', dom2: '', dom3: '', otroRestriccion: '', marks: {}, incluirOperaciones: false },
+    mapas: [
+      { titulo: 'Macro localización', imgs: [null], ajuste: 'completa', incluir: true },
+      { titulo: 'Macro localización', imgs: [null], ajuste: 'completa', incluir: true },
+      { titulo: 'Mapeo Niveles Socioeconómicos', imgs: [null], ajuste: 'completa', incluir: true },
+      { titulo: 'Mapeo carnicería, cremería, pescadería', imgs: [null], ajuste: 'completa', incluir: true },
+      { titulo: 'Mapeo Tiendas de Conveniencia', imgs: [null], ajuste: 'completa', incluir: true },
+      { titulo: 'Mapeo Negocios de Alimentos', imgs: [null], ajuste: 'completa', incluir: true },
+    ],
+    ind: { prom: { denues: 455, hab: 43995, viv: 14834 }, area: { denues: '', hab: '', viv: '' }, conteo: '', pobLocalidad: '', pobMunicipio: '',
+      giros: [], calles: [], callesTop: 22, resaltarCalle: '', imgA: null, imgB: null, mismasImgs: true, imgA2: null, imgB2: null },
+    inm: { operacion: '', superficie: '', frente: '', fondo: '', ubicacion: '', imgSat: null, img1: null, img2: null, fotosExtra: [] },
+    viab: [
+      { titulo: 'Panorama Expansión', imgs: [null], ajuste: 'completa', incluir: true, callouts: [] },
+      { titulo: 'Expediente final de sitio', imgs: [null], ajuste: 'completa', incluir: true, sinBarra: true,
+        callouts: [{ texto: '', resaltar: false, auto: 'renta' }, { texto: '', resaltar: true }] },
+    ],
+    cons: { tipo: 'Terreno', titulo: '', slides: [], tabla: { titulo: '', rows: [], nota: 'PENDIENTE MECÁNICA DE SUELOS PARA DEFINIR MEJORAMIENTO DE TERRENO.', porLamina: 8 } },
+  };
+}
+
+const PASOS = [
+  { k: 'generales', t: 'Generales', i: '①' }, { k: 'condiciones', t: 'Condiciones', i: '②' },
+  { k: 'levantamiento', t: 'Levantamiento', i: '③' }, { k: 'mapas', t: 'Localización y mapas', i: '④' },
+  { k: 'indicadores', t: 'Indicadores', i: '⑤' }, { k: 'inmueble', t: 'El inmueble', i: '⑥' },
+  { k: 'viabilidad', t: 'Viabilidad', i: '⑦' }, { k: 'construccion', t: 'Construcción', i: '⑧' },
+  { k: 'generar', t: 'Revisar y generar', i: '⑨' },
+];
+const SEC_PASO = { generales: 'generales', condiciones: 'condiciones', levantamiento: 'condiciones', mapas: 'mapas', indicadores: 'indicadores', inmueble: 'inmueble', viabilidad: 'viabilidad', construccion: 'construccion' };
+
+function app() {
+  return {
+    s: nuevoEstado(), pasos: PASOS, paso: 'generales', urls: {}, draftId: null, drafts: [], verMis: false,
+    activo: null, aviso: '', avisoTipo: 'ok', ocupado: '', zoom: 0.42, guardado: '', pegarTabla: '', ayudaPdf: false,
+    LEV_GROUPS, LEV_GENERALES, LEV_OPERACIONES, ESTRATEGIAS, MAPA_TIPOS, VIAB_TIPOS, LOGOS, CONS_TEMPLATES,
+
+    async init() {
+      this.drafts = await Store.listDrafts();
+      const last = localStorage.getItem('gc-ultimo');
+      if (last && this.drafts.find((d) => d.id === last)) await this.abrir(last); else this.nuevo(false);
+      let t; this.$watch('s', () => { clearTimeout(t); t = setTimeout(() => this.guardar(), 700); });
+      document.addEventListener('paste', (e) => this.onPaste(e));
+      this.ajustarZoom(); window.addEventListener('resize', () => this.ajustarZoom());
+    },
+    ajustarZoom() { const w = this.$refs.prev ? this.$refs.prev.clientWidth - 24 : 560; this.zoom = Math.max(0.2, Math.min(0.75, w / 1333)); },
+
+    // ---------- proyectos ----------
+    nuevo(confirmar = true) {
+      if (confirmar && !confirm('¿Empezar una presentación nueva? La actual queda guardada en "Mis presentaciones".')) return;
+      this.s = nuevoEstado(); this.draftId = 'p' + Date.now().toString(36); this.aplicarPlantillaCons('Terreno', false); this.paso = 'generales';
+      this.verMis = false;
+    },
+    nombreProyecto() { return [this.s.marca, this.s.portada.punto || this.s.lev.nombre || 'Sin nombre'].join(' · '); },
+    async guardar() {
+      if (!this.draftId) return;
+      await Store.putDraft(this.draftId, { name: this.nombreProyecto(), updated: Date.now(), state: JSON.parse(JSON.stringify(this.s)) });
+      localStorage.setItem('gc-ultimo', this.draftId);
+      this.guardado = 'Guardado ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+      this.drafts = await Store.listDrafts();
+    },
+    async abrir(id) {
+      const d = await Store.getDraft(id); if (!d) return;
+      const base = nuevoEstado(); this.s = Object.assign(base, d.state);
+      for (const k of ['portada', 'incluir', 'cond', 'lev', 'ind', 'inm', 'cons']) this.s[k] = Object.assign(nuevoEstado()[k], d.state[k] || {});
+      this.draftId = id; await this.cargarImagenes(); this.verMis = false; localStorage.setItem('gc-ultimo', id);
+    },
+    async borrar(id) {
+      if (!confirm('¿Borrar esta presentación de este navegador? No se puede deshacer.')) return;
+      await Store.delDraft(id); this.drafts = await Store.listDrafts(); if (id === this.draftId) this.nuevo(false);
+    },
+    idsUsados(obj = this.s) { const out = new Set(); JSON.stringify(obj, (k, v) => { if (typeof v === 'string' && v.startsWith('img_')) out.add(v); return v; }); return [...out]; },
+    async cargarImagenes() {
+      for (const id of this.idsUsados()) if (!this.urls[id]) { const b = await Store.getImage(id); if (b) this.urls[id] = URL.createObjectURL(b); }
+    },
+    async exportar() {
+      this.ocupado = 'Preparando archivo…';
+      const imgs = {};
+      for (const id of this.idsUsados()) { const b = await Store.getImage(id); if (b) imgs[id] = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
+      const blob = new Blob([JSON.stringify({ tipo: 'presentacion-comite', state: this.s, imgs })], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = this.nombreArchivo() + '.comite.json'; a.click();
+      this.ocupado = '';
+    },
+    async importarProyecto(file) {
+      try {
+        const d = JSON.parse(await file.text()); if (d.tipo !== 'presentacion-comite') throw 0;
+        for (const [id, du] of Object.entries(d.imgs || {})) { const b = await (await fetch(du)).blob(); await Store.putImage(id, b); this.urls[id] = URL.createObjectURL(b); }
+        this.draftId = 'p' + Date.now().toString(36); this.s = Object.assign(nuevoEstado(), d.state); await this.guardar(); this.msg('Presentación abierta.');
+      } catch (e) { this.msg('Ese archivo no es una presentación guardada desde esta app.', 'err'); }
+    },
+
+    // ---------- imágenes ----------
+    U(id) { return id ? this.urls[id] : null; },
+    async guardarImagen(fileOrBlob) {
+      const blob = await Importers.image(fileOrBlob);
+      const id = 'img_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      await Store.putImage(id, blob); this.urls[id] = URL.createObjectURL(blob); return id;
+    },
+    seleccionar(obj, key) { this.activo = { obj, key }; },
+    esActivo(obj, key) { return this.activo && this.activo.obj === obj && this.activo.key === key; },
+    elegir(obj, key) {
+      this.seleccionar(obj, key);
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = async () => { if (inp.files[0]) { this.ocupado = 'Cargando imagen…'; obj[key] = await this.guardarImagen(inp.files[0]); this.ocupado = ''; } };
+      inp.click();
+    },
+    async soltar(ev, obj, key) {
+      const f = [...(ev.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/'));
+      if (f) { this.ocupado = 'Cargando imagen…'; obj[key] = await this.guardarImagen(f); this.ocupado = ''; }
+    },
+    async onPaste(e) {
+      const tag = (e.target.tagName || '').toLowerCase();
+      const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+      if (!item) return;
+      if ((tag === 'textarea' || tag === 'input') && !this.activo) return;
+      if (!this.activo) { this.msg('Primero da clic en el recuadro de la imagen y luego pega con Ctrl + V.', 'err'); return; }
+      e.preventDefault(); this.ocupado = 'Pegando imagen…';
+      this.activo.obj[this.activo.key] = await this.guardarImagen(item.getAsFile()); this.ocupado = '';
+    },
+    quitar(obj, key) { obj[key] = null; },
+    async agregarFotos(arr) {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+      inp.onchange = async () => { this.ocupado = 'Cargando fotos…'; for (const f of inp.files) arr.push(await this.guardarImagen(f)); this.ocupado = ''; };
+      inp.click();
+    },
+
+    // ---------- listas de láminas ----------
+    agregarLamina(lista, titulo, extra = {}) { lista.push(Object.assign({ titulo, imgs: [null], ajuste: 'completa', incluir: true, callouts: [] }, extra)); },
+    mover(lista, i, d) { const j = i + d; if (j < 0 || j >= lista.length) return; const [x] = lista.splice(i, 1); lista.splice(j, 0, x); },
+    eliminar(lista, i) { if (confirm('¿Quitar esta lámina?')) lista.splice(i, 1); },
+    async importarPdf(file, destino) {
+      try {
+        const pages = await Importers.pdfPages(file, (i, n) => { this.ocupado = `Leyendo PDF… página ${i} de ${n}`; });
+        for (const [i, b] of pages.entries()) {
+          const id = await this.guardarImagen(b);
+          if (destino === 'cons') this.s.cons.slides.push({ pdf: true, sec: `PDF ${file.name} · pág. ${i + 1}`, imgs: [id], incluir: true });
+          else this.s.viab.push({ titulo: '', imgs: [id], ajuste: 'completa', incluir: true, sinBarra: true, callouts: [] });
+        }
+        this.msg(`Listo: agregué ${pages.length} página(s) del PDF como láminas.`);
+      } catch (e) { console.error(e); this.msg('No pude leer ese PDF.', 'err'); }
+      this.ocupado = '';
+    },
+
+    // ---------- Excel ----------
+    async importarExcel(files) {
+      const avisos = [];
+      for (const f of files) {
+        this.ocupado = 'Leyendo ' + f.name + '…';
+        try {
+          const r = await Importers.excel(f);
+          if (r.tipo === 'ficha') { this.aplicarFicha(r); avisos.push(`✔ Ficha Potencial: ${r.ind.giros?.length || 0} giros y ${r.ind.calles?.length || 0} calles cargados.`); }
+          else if (r.tipo === 'lev') { this.aplicarLev(r); avisos.push(`✔ Formato de Levantamiento: ${Object.keys(r.lev.marks).length} casillas marcadas.`); }
+          avisos.push(...(r.avisos || []));
+        } catch (e) { console.error(e); avisos.push('✖ No pude leer ' + f.name); }
+      }
+      this.ocupado = ''; this.msg(avisos.join('\n'), avisos.some((a) => a.startsWith('✖')) ? 'err' : 'ok');
+    },
+    aplicarFicha(r) {
+      const d = this.s.ind, x = r.ind;
+      if (x.giros?.length) d.giros = x.giros; if (x.calles?.length) d.calles = x.calles;
+      if (x.areaDenues != null) d.area.denues = x.areaDenues; if (x.areaHab != null) d.area.hab = x.areaHab; if (x.areaViv != null) d.area.viv = x.areaViv;
+      if (x.pobLocalidad != null) d.pobLocalidad = x.pobLocalidad; if (x.pobMunicipio != null && !d.pobMunicipio) d.pobMunicipio = x.pobMunicipio;
+      if (x.conteo != null && !d.conteo) d.conteo = x.conteo;
+      if (x.prom) for (const k of ['denues', 'hab', 'viv']) if (x.prom[k] != null) d.prom[k] = x.prom[k];
+      if (r.gen.punto && !this.s.portada.punto) this.s.portada.punto = String(r.gen.punto);
+      if (r.gen.punto && !d.resaltarCalle) d.resaltarCalle = String(r.gen.punto);
+    },
+    aplicarLev(r) {
+      const L = this.s.lev, x = r.lev;
+      for (const k of ['titulo', 'fecha', 'zona', 'nombre', 'tipo', 'dom1', 'dom2', 'dom3', 'otroRestriccion']) if (x[k]) L[k] = String(x[k]);
+      L.marks = x.marks;
+      if (/^lp|pastora/i.test(x.tipo || '') || x.marks['concepto.Pastora']) this.cambiarMarca('LP', false);
+      else if (/cmt|carne/i.test(x.tipo || '') || x.marks['concepto.Carnemart']) this.cambiarMarca('CMT', false);
+      if (!this.s.portada.punto && x.nombre) this.s.portada.punto = String(x.nombre);
+      if (x.marks['inmueble.Local'] && !x.marks['inmueble.Terreno']) this.aplicarPlantillaCons('Local', false);
+      else if (x.marks['inmueble.Terreno']) this.aplicarPlantillaCons('Terreno', false);
+      if (x.marks['inmueble.Propio']) this.s.cond.operacion = 'Compra';
+    },
+
+    // ---------- reglas ----------
+    cambiarMarca(m, conMsg = true) {
+      const z = this.s.portada.zona;
+      this.s.marca = m;
+      if (!z || /^zona (carnemart|la pastora)$/i.test(z)) this.s.portada.zona = m === 'LP' ? 'Zona La Pastora' : 'Zona Carnemart';
+    },
+    setMark(k, v) { if (this.s.lev.marks[k] === v || (v === true && this.s.lev.marks[k])) delete this.s.lev.marks[k]; else this.s.lev.marks[k] = v; this.s.lev.marks = { ...this.s.lev.marks }; },
+    aplicarPlantillaCons(tipo, preguntar = true) {
+      const c = this.s.cons;
+      if (tipo === 'Ninguna') { c.tipo = tipo; return; }
+      const prev = {}; (c.slides || []).forEach((x) => { if (x.key) prev[x.key] = x; });
+      const conDatos = (c.slides || []).some((x) => (x.imgs || []).some(Boolean) || (x.notas || '').trim());
+      if (preguntar && conDatos && c.tipo !== tipo && !confirm(`¿Cambiar la sección de construcción a "${tipo}"? Las fotos que ya subiste se conservan donde coincidan.`)) return;
+      c.tipo = tipo;
+      const pdfs = (c.slides || []).filter((x) => x.pdf);
+      c.slides = CONS_TEMPLATES[tipo].map((t) => {
+        const o = prev[t.key];
+        const imgs = Array.from({ length: t.n }, (_, i) => (o && o.imgs ? o.imgs[i] : null) || null);
+        return { key: t.key, sec: t.sec, lab: t.lab, n: t.n, imgs, notas: o ? o.notas : '', ajuste: o ? o.ajuste : 'completa', incluir: true };
+      }).concat(pdfs);
+    },
+    rentaCallout() {
+      const o = slideHelpers.num(this.s.cond.rentaOriginal), n = slideHelpers.num(this.s.cond.rentaNegociada);
+      if (!o || !n || o === n) return '';
+      const d = o - n; return `${d > 0 ? 'Reducción' : 'Incremento'} de ${slideHelpers.money(Math.abs(d))} de ${this.s.cond.operacion === 'Compra' ? 'precio' : 'renta'}`;
+    },
+    pegarExtras() {
+      const rows = Importers.parsePasted(this.pegarTabla);
+      if (!rows.length) { this.msg('No encontré filas. Copia en Excel las columnas Concepto, Unidad, Cantidad, P.U. e Importe y pégalas aquí.', 'err'); return; }
+      this.s.cons.tabla.rows.push(...rows); this.pegarTabla = ''; this.msg(`Agregué ${rows.length} concepto(s).`);
+    },
+    totalExtras() { return this.s.cons.tabla.rows.reduce((a, r) => a + (slideHelpers.importe(r) || 0), 0); },
+
+    // ---------- láminas / vista previa ----------
+    get estadoParaLaminas() {
+      const s = JSON.parse(JSON.stringify(this.s));
+      (s.viab || []).forEach((v) => (v.callouts || []).forEach((c) => { if (c.auto === 'renta' && !c.texto) c.texto = this.rentaCallout(); }));
+      return s;
+    },
+    get laminas() { return buildSlides(this.estadoParaLaminas, (id) => this.U(id)); },
+    get laminasPaso() {
+      const all = this.laminas; if (this.paso === 'generar') return all;
+      const sec = SEC_PASO[this.paso]; return all.filter((l) => l.sec === sec);
+    },
+    get titulo() { return slideHelpers.titulo(this.s); },
+    nombreArchivo() {
+      const base = [slideHelpers.prefijo(this.s), this.s.portada.punto || this.s.lev.nombre || 'Sitio'].join('_');
+      const n = slideHelpers.num(this.s.cond.rentaNegociada), o = slideHelpers.num(this.s.cond.rentaOriginal);
+      let suf = '';
+      if (n && o && n !== o) suf = `_${this.s.cond.operacion === 'Compra' ? 'Precio' : 'Renta'}_negociada_a_${n.toLocaleString('en-US').replace(/,/g, '_')}`;
+      return (base + suf).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_\- ]+/g, '').replace(/\s+/g, '_');
+    },
+    async generarPdf() {
+      this.ayudaPdf = false;
+      const root = document.getElementById('print-root');
+      root.innerHTML = this.laminas.map((l) => l.html).join('');
+      await Promise.all([...root.querySelectorAll('img')].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })));
+      const t = document.title; document.title = this.nombreArchivo();
+      setTimeout(() => { window.print(); document.title = t; }, 150);
+    },
+    irA(p) { this.paso = p; this.activo = null; this.$nextTick(() => { document.querySelector('.form')?.scrollTo(0, 0); this.ajustarZoom(); }); },
+    sig(d) { const i = this.pasos.findIndex((p) => p.k === this.paso); const j = Math.min(this.pasos.length - 1, Math.max(0, i + d)); this.irA(this.pasos[j].k); },
+    msg(t, tipo = 'ok') { this.aviso = t; this.avisoTipo = tipo; clearTimeout(this._mt); this._mt = setTimeout(() => (this.aviso = ''), tipo === 'err' ? 9000 : 6000); },
+    fmtN(v) { const n = slideHelpers.num(v); return n === null ? '' : n.toLocaleString('es-MX'); },
+    money(v) { return slideHelpers.money(v, 2); },
+  };
+}
