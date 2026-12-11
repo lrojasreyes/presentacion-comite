@@ -47,7 +47,7 @@
     <template x-for="p in pasos" :key="p.k">
       <button class="step" :class="{on: paso===p.k}" @click="irA(p.k)"><span class="n" x-text="p.i"></span><span x-text="p.t"></span></button>
     </template>
-    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.4</small></div>
+    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.5</small></div>
   </nav>
 
   <!-- Formulario -->
@@ -91,6 +91,22 @@
     <section x-show="paso==='condiciones'">
       <h2>② Condiciones generales</h2>
       <div class="card">
+        <div class="row-h"><h3>Población (primer renglón de la lámina)</h3><label class="chk sm"><input type="checkbox" x-model="s.cond.mostrarPob"> Mostrar</label></div>
+        <div class="grid2">
+          <label class="f">Población de la localidad<input x-model="s.ind.pobLocalidad" inputmode="numeric" placeholder="81484"></label>
+          <label class="f">Nombre de la localidad (opcional)<input x-model="s.cond.nomLocalidad" placeholder="Santa Cruz Xoxocotlán"></label>
+          <label class="f">Población del municipio<input x-model="s.ind.pobMunicipio" inputmode="numeric" placeholder="100402"></label>
+          <label class="f">Nombre del municipio (opcional)<input x-model="s.cond.nomMunicipio" placeholder="Santa Cruz Xoxocotlán"></label>
+        </div>
+        <label class="f">Fuente
+          <select x-model="s.cond.fuentePob">
+            <option>INEGI, Encuesta Intercensal 2025</option>
+            <option>INEGI, Censo de Población y Vivienda 2020</option>
+          </select>
+          <small>La Encuesta Intercensal 2025 (publicada en septiembre de 2026) da cifras por municipio y por localidades de 50 mil habitantes o más. Para localidades más chicas usa el Censo 2020. Estos mismos números aparecen en la tabla de Indicadores.</small></label>
+        <div class="preview-line" x-show="slideHelpers.poblacionTexto(s)" x-html="'Así se verá: ' + slideHelpers.poblacionTexto(s)"></div>
+      </div>
+      <div class="card">
         <label class="lbl">Tipo de operación</label>
         <div class="seg">
           <button :class="{on: s.cond.operacion==='Arrendamiento'}" @click="s.cond.operacion='Arrendamiento'">Arrendamiento</button>
@@ -105,12 +121,31 @@
         </div>
       </div>
       <div class="card">
-        <h3 x-text="s.cond.operacion==='Compra' ? 'Precio' : 'Renta mensual'"></h3>
+        <h3 x-text="s.cond.operacion==='Compra' ? 'Precio de compra' : 'Renta mensual'"></h3>
         <div class="grid2">
           <label class="f">Lo que pedían originalmente ($)<input x-model="s.cond.rentaOriginal" inputmode="decimal" placeholder="180000"></label>
           <label class="f">Lo que se negoció ($)<input x-model="s.cond.rentaNegociada" inputmode="decimal" placeholder="165000"></label>
         </div>
         <div class="preview-line" x-show="slideHelpers.rentaTexto(s)" x-html="'Así se verá: ' + slideHelpers.rentaTexto(s)"></div>
+        <template x-if="s.cond.operacion==='Compra'"><div class="compra">
+          <h3>Renta equivalente</h3>
+          <div class="grid4">
+            <label class="f">Honorarios (%)<input x-model="s.cond.pctHonorarios" inputmode="decimal"></label>
+            <label class="f">Avalúo (%)<input x-model="s.cond.pctAvaluo" inputmode="decimal"></label>
+            <label class="f">Traslado de dominio (%)<input x-model="s.cond.pctTraslado" inputmode="decimal"></label>
+            <label class="f">Tasa anual (%)<input x-model="s.cond.tasaRenta" inputmode="decimal"></label>
+          </div>
+          <template x-if="slideHelpers.compraCalc(s)"><table class="calc" x-data="{k: null}" x-effect="k = slideHelpers.compraCalc(s)">
+            <tr><td>Precio de compra</td><td x-text="slideHelpers.money(k?.precio,2)"></td></tr>
+            <tr><td x-text="'+ Honorarios (' + k?.hon + '%)'"></td><td x-text="slideHelpers.money(k?.gHon,2)"></td></tr>
+            <tr><td x-text="'+ Avalúo (' + k?.ava + '%)'"></td><td x-text="slideHelpers.money(k?.gAva,2)"></td></tr>
+            <tr><td x-text="'+ Traslado de dominio (' + k?.tra + '%)'"></td><td x-text="slideHelpers.money(k?.gTra,2)"></td></tr>
+            <tr class="sub"><td>= Estimación gastos notariales</td><td x-text="slideHelpers.money(k?.gastos,2)"></td></tr>
+            <tr><td>Compra + gastos notariales</td><td x-text="slideHelpers.money(k?.total,2)"></td></tr>
+            <tr class="res"><td x-text="'Renta equivalente mensual = total × ' + k?.tasa + '% ÷ 12'"></td><td x-text="slideHelpers.money(k?.renta,2)"></td></tr>
+          </table></template>
+          <p class="muted" x-show="!slideHelpers.compraCalc(s)">Escribe el precio de compra arriba y aquí aparece el cálculo.</p>
+        </div></template>
         <label class="f">Otras condiciones (una por renglón, opcional)<textarea rows="2" x-model="s.cond.otros" placeholder="Ej. Contrato con opción a compra"></textarea></label>
       </div>
       <div class="card">

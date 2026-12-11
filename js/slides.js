@@ -51,7 +51,9 @@
       ops = `<div class="lev-ops"><div class="ops-t">Operaciones</div><div class="ops-g">` + LEV_OPERACIONES.map((g) =>
         `<div class="lg"><div class="lt">${esc(g.title)}</div>` + g.opts.map((o) => `<div class="lo">${box(m[g.key + '.' + o])}<span>${esc(o)}</span></div>`).join('') + '</div>').join('') + '</div></div>';
     }
-    const dom = [s.lev.dom1, s.lev.dom2, s.lev.dom3].map((d) => `<div class="fld">${esc(d)}</div>`).join('');
+    const dom = [s.lev.dom1, s.lev.dom2, s.lev.dom3].filter((d) => d && String(d).trim()).map((d) => `<span class="fld">${esc(d)}</span>`).join('');
+    const orden = ['concepto', 'zona', 'inmueble', 'ubicacion', 'flujo', 'restricciones', 'anclas', 'estacionamiento', 'subestacion', 'paleta'];
+    const genH = `<div class="lg"><div class="lt">Generales: <span class="sn">Si&nbsp;&nbsp;No</span></div>${gen}</div>`;
     return `<div class="lev-h">FORMATO DE LEVANTAMIENTO: ${esc(s.lev.titulo || s.lev.nombre || s.portada.punto)}</div>
     <div class="lev ${s.lev.incluirOperaciones ? 'withops' : ''}">
       <div class="lev-top">
@@ -59,24 +61,27 @@
         <span class="lk">Zona</span><span class="fld c">${esc(s.lev.zona)}</span>
         <span class="lk">Nombre de la Tienda</span><span class="fld c">${esc(s.lev.nombre)}</span>
         <span class="lk">Tipo Tienda</span><span class="fld c">${esc(s.lev.tipo)}</span>
+        <span class="lk">Domicilio</span><span class="dom">${dom}</span>
       </div>
-      <div class="lev-cols">
-        <div><div class="lt">Domicilio</div>${dom}<div class="two">${G('concepto')}${G('zona')}</div></div>
-        <div>${G('inmueble')}${G('ubicacion')}${G('flujo')}</div>
-        <div>${G('restricciones')}${G('anclas')}</div>
-        <div>${G('estacionamiento')}${G('subestacion')}${G('paleta')}
-          <div class="lg"><div class="lt">Generales: <span class="sn">Si&nbsp;&nbsp;No</span></div>${gen}</div>
-          ${G('surtido')}${G('descarga')}</div>
-      </div>${ops}
+      <div class="lev-cols">${orden.map(G).join('')}${genH}${G('surtido')}${G('descarga')}</div>${ops}
     </div>`;
   }
   function matriz(s) {
     const q = ESTRATEGIAS.map((e) => `<div class="mq mq-${e.k}${s.cond.estrategia === e.k ? ' sel' : ''}"><b>${e.t}</b><span>${esc(e.d)}</span>${e.d2 ? `<span>${e.d2}</span>` : ''}</div>`).join('');
     return `<div class="mat"><div class="mat-y">(+) Competencia (-)</div><div class="mat-g">${q}</div><div class="mat-x">(-) Presencia (+)</div></div>`;
   }
+  function compraCalc(s) {
+    const c = s.cond; const precio = num(c.rentaNegociada) || num(c.rentaOriginal);
+    if (!precio) return null;
+    const p = (v, d) => { const n = num(v); return n === null ? d : n; };
+    const hon = p(c.pctHonorarios, 1.5), ava = p(c.pctAvaluo, 1), tra = p(c.pctTraslado, 2), tasa = p(c.tasaRenta, 10.5);
+    const gastos = precio * (hon + ava + tra) / 100;
+    const total = precio + gastos;
+    return { precio, hon, ava, tra, tasa, gHon: precio * hon / 100, gAva: precio * ava / 100, gTra: precio * tra / 100, gastos, total, renta: total * tasa / 100 / 12, pctG: hon + ava + tra };
+  }
   function rentaTexto(s) {
     const c = s.cond; const o = num(c.rentaOriginal), n = num(c.rentaNegociada);
-    const lbl = c.operacion === 'Compra' ? 'Precio' : 'Renta';
+    const lbl = c.operacion === 'Compra' ? 'Precio de compra' : 'Renta';
     if (o && n && n !== o) {
       const pct = ((o - n) / o * 100);
       const verbo = n < o ? 'disminución' : 'incremento';
@@ -85,9 +90,18 @@
     if (n || o) return `${lbl}: <b>${money(n || o)}</b>`;
     return '';
   }
+  function poblacionTexto(s) {
+    const L = num(s.ind.pobLocalidad), M = num(s.ind.pobMunicipio);
+    if (!L && !M) return '';
+    const parts = [];
+    if (L) parts.push(`Población localidad${s.cond.nomLocalidad ? ' (' + esc(s.cond.nomLocalidad) + ')' : ''}: <b>${fmt(L)}</b> hab.`);
+    if (M) parts.push(`Población municipio${s.cond.nomMunicipio ? ' (' + esc(s.cond.nomMunicipio) + ')' : ''}: <b>${fmt(M)}</b> hab.`);
+    return parts.join('<br>') + (s.cond.fuentePob ? `<br><small class="src">Fuente: ${esc(s.cond.fuentePob)}</small>` : '');
+  }
   function condiciones(s) {
     const c = s.cond;
     const items = [];
+    const pob = s.cond.mostrarPob !== false ? poblacionTexto(s) : '';
     if (c.operacion) items.push(`Tipo Operación: ${esc(c.operacion)}`);
     if (c.vigencia) items.push(`Vigencia: ${esc(c.vigencia)}`);
     if (c.gracia) items.push(`Periodo Gracia: ${esc(c.gracia)}`);
@@ -95,10 +109,17 @@
     if (c.deposito) items.push(`Depósito en Garantía: ${esc(c.deposito)}`);
     if (c.incremento) items.push(`Incremento Anual : ${esc(c.incremento)}`);
     const r = rentaTexto(s); if (r) items.push(r);
+    if (c.operacion === 'Compra') {
+      const k = compraCalc(s);
+      if (k) {
+        items.push(`Estimación gastos notariales (${k.pctG.toLocaleString('es-MX')}%): <b>${money(k.gastos)}</b>`);
+        items.push(`Renta equivalente mensual: <mark>${money(k.renta)}</mark>`);
+      }
+    }
     (c.otros || '').split('\n').map((x) => x.trim()).filter(Boolean).forEach((x) => items.push(esc(x)));
     return `<div class="slide std nohd">${frame}<div class="bd cond">
       <div class="cond-l"><div class="h1">${esc(titulo(s))}<br>Condiciones Generales:</div>
-        <ul class="bul">${items.map((i) => `<li>${i}</li>`).join('')}</ul>${matriz(s)}</div>
+        ${pob ? `<div class="pob">${pob}</div>` : ''}<ul class="bul">${items.map((i) => `<li>${i}</li>`).join('')}</ul>${matriz(s)}</div>
       <div class="cond-r">${levantamiento(s)}</div></div></div>`;
   }
 
@@ -139,7 +160,7 @@
       const x = lw + (bw * t) / ticks, val = stepN * t;
       ax += `<line x1="${x}" y1="${top}" x2="${x}" y2="${h - 20}" class="gl"/><text x="${x}" y="${h - 5}" text-anchor="middle" class="bv">${fmt(val)}</text>`;
     }
-    return `<svg class="chart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${ax}${g}</svg>`;
+    return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">${ax}${g}</svg>`;
   }
   function rightImgs(U, a, b) {
     const A = a && U(a), B = b && U(b);
@@ -165,9 +186,9 @@
       <tr><td>Poblacion municipio</td><td>${fmt(d.pobMunicipio)}</td><td class="nb"></td><td class="nb"></td></tr></table>`;
     const tbl = `<table class="pv"><tr><th>Giro</th><th>Cantidad</th></tr>${rows.map((r) => `<tr><td>${esc(r.l)}</td><td>${fmt(r.v)}</td></tr>`).join('')}
       <tr class="tot"><td>Total general</td><td>${fmt(total)}</td></tr></table>`;
-    const cw = hasR ? 420 : 760;
+    const cw = hasR ? 470 : 860;
     return `<div class="slide std">${frame}<div class="bd ind${hasR ? '' : ' nor'}">
-      <div class="ind-l">${comp}${tbl}</div><div class="ind-c">${barChart(rows, cw, 520, { labelW: 165 })}</div>${rightImgs(U, d.imgA, d.imgB)}
+      <div class="ind-l">${comp}<div class="tw">${tbl}</div></div><div class="ind-c">${barChart(rows, cw, 620, { labelW: 165 })}</div>${rightImgs(U, d.imgA, d.imgB)}
       </div>${footer(s, 'Indicadores')}</div>`;
   }
   function calles(s, U) {
@@ -182,8 +203,8 @@
     const tbl = `<table class="pv calle"><tr><th>Calle / Avenida</th><th>Cantidad</th></tr>${rows.map((r) => `<tr class="${hl && r.l.toUpperCase().includes(hl) ? 'hl' : ''}"><td>${esc(r.l)}</td><td>${fmt(r.v)}</td></tr>`).join('')}
       <tr class="tot"><td>Total general</td><td>${fmt(total)}</td></tr></table>`;
     return `<div class="slide std">${frame}<div class="bd ind cal${hasR ? '' : ' nor'}">
-      <div class="ind-l">${tbl}</div>
-      <div class="ind-c">${barChart(rows, hasR ? 420 : 760, 520, { labelW: 190, cut: 32 })}</div>${rightImgs(U, A, B)}
+      <div class="ind-l"><div class="tw">${tbl}</div></div>
+      <div class="ind-c">${barChart(rows, hasR ? 400 : 760, 620, { labelW: 190, cut: 30 })}</div>${rightImgs(U, A, B)}
       </div>${footer(s, 'Indicadores · Principales Avenidas – Mayor Densidad de U. Económicas')}</div>`;
   }
 
@@ -267,5 +288,5 @@
     }
     return out;
   };
-  window.slideHelpers = { titulo, tituloCons, prefijo, money, num, importe, rentaTexto };
+  window.slideHelpers = { compraCalc, poblacionTexto, titulo, tituloCons, prefijo, money, num, importe, rentaTexto };
 })();

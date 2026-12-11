@@ -7,7 +7,9 @@ function nuevoEstado() {
     footerLogos: ['carnemart', 'lapastora', 'valley', 'meatmarket', 'casahernandez'],
     incluir: { portada: true, condiciones: true, indicadores: true, calles: true, caracteristicas: true },
     cond: { operacion: 'Arrendamiento', vigencia: '10 años', gracia: '', anticipada: '', deposito: '', incremento: 'INPC',
-      rentaOriginal: '', rentaNegociada: '', otros: '', estrategia: 'crecer' },
+      rentaOriginal: '', rentaNegociada: '', otros: '', estrategia: 'crecer',
+      mostrarPob: true, nomLocalidad: '', nomMunicipio: '', fuentePob: 'INEGI, Encuesta Intercensal 2025',
+      pctHonorarios: 1.5, pctAvaluo: 1, pctTraslado: 2, tasaRenta: 10.5 },
     lev: { titulo: '', fecha: '', zona: '', nombre: '', tipo: '', dom1: '', dom2: '', dom3: '', otroRestriccion: '', marks: {}, incluirOperaciones: false },
     mapas: [
       { titulo: 'Macro localización', imgs: [null], ajuste: 'completa', incluir: true },
