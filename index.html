@@ -47,7 +47,7 @@
     <template x-for="p in pasos" :key="p.k">
       <button class="step" :class="{on: paso===p.k}" @click="irA(p.k)"><span class="n" x-text="p.i"></span><span x-text="p.t"></span></button>
     </template>
-    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.5</small></div>
+    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.6</small></div>
   </nav>
 
   <!-- Formulario -->
@@ -57,7 +57,7 @@
     <section x-show="paso==='generales'">
       <h2>① Generales del sitio</h2>
       <div class="card hint">
-        <b>Atajo:</b> arrastra aquí tus dos Excel (<i>Ficha Potencial</i> y <i>Formato de Levantamiento</i>) y la app llena todo lo que pueda: indicadores, giros, calles y las casillas del levantamiento.
+        <b>Atajo:</b> arrastra aquí tus dos Excel (<i>Datos Sociodemográficos y Giros</i> y <i>Formato de Levantamiento</i>) y la app llena todo lo que pueda: indicadores, giros, población y las casillas del levantamiento.
         <label class="drop" @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')"
           @drop.prevent="$el.classList.remove('drag'); importarExcel([...$event.dataTransfer.files])">
           📊 Arrastra los Excel aquí o <u>da clic para elegirlos</u>
@@ -257,10 +257,10 @@
     <section x-show="paso==='indicadores'">
       <h2>⑤ Indicadores</h2>
       <div class="card hint">
-        Arrastra la <b>Ficha Potencial</b> (.xlsx) y se llenan las tablas y gráficas solas.
+        Arrastra el Excel de <b>Datos Sociodemográficos y Giros</b> (o la Ficha Potencial anterior) y se llenan las tablas y la gráfica solas.
         <label class="drop" @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')"
           @drop.prevent="$el.classList.remove('drag'); importarExcel([...$event.dataTransfer.files])">
-          📊 Ficha Potencial (.xlsx) — arrastra o <u>da clic</u>
+          📊 Datos Sociodemográficos y Giros (.xlsx) — arrastra o <u>da clic</u>
           <input type="file" accept=".xlsx,.xlsm,.xls" hidden @change="importarExcel([...$event.target.files]); $event.target.value=''">
         </label>
       </div>
@@ -303,7 +303,7 @@
         </table></div>
         <button class="mini" @click="s.ind.giros.push({l:'',v:0})">＋ Agregar giro</button>
       </div>
-      <div class="card">
+      <div class="card" x-show="s.ind.calles.length">
         <div class="row-h"><h3>Principales avenidas <small class="muted" x-text="s.ind.calles.length + ' calles'"></small></h3>
           <label class="chk sm"><input type="checkbox" x-model="s.incluir.calles"> Incluir lámina</label></div>
         <div class="grid2">

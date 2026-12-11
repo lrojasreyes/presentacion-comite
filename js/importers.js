@@ -32,6 +32,40 @@
     return { rows, total };
   }
 
+  // Formato 2026 "Datos Sociodemográficos y Giros": hojas Indicadores + Tabla Giros (se lee por nombre de fila)
+  function readFicha2026(wb) {
+    const out = { tipo: 'ficha', formato: '2026', ind: { calles: [] }, gen: {}, avisos: [] };
+    const nz = (v) => (typeof v === 'number' && v !== 0) ? v : (typeof v === 'string' && v.trim() && !isNaN(+v.replace(/,/g, '')) && +v.replace(/,/g, '') !== 0 ? +v.replace(/,/g, '') : null);
+    // filas etiqueta -> valores de las columnas siguientes
+    const rowsByLabel = (ws) => {
+      const m = {}; for (const c of cellsOf(ws)) if (typeof c.v === 'string') {
+        const k = norm(c.v); if (m[k]) continue;
+        m[k] = [1, 2, 3].map((d) => val(ws, XLSX.utils.encode_cell({ r: c.R, c: c.C + d })));
+      } return m;
+    };
+    const ind = findSheet(wb, 'Indicadores');
+    if (ind) {
+      const m = rowsByLabel(ind); const g = (k) => (m[norm(k)] || [])[0];
+      out.gen.zonaExcel = g('Zona'); out.gen.punto = g('Punto');
+      out.ind.pobMunicipio = nz(g('Pob. Municipio')); out.ind.pobLocalidad = nz(g('Pob. Localidad'));
+      out.ind.areaDenues = nz(g('No. Denues INEGI')); out.ind.areaHab = nz(g('Pob. Zona')); out.ind.areaViv = nz(g('No. Viv. Zona'));
+      out.ind.conteo = nz(g('Conteo Fisico'));
+    }
+    const tg = findSheet(wb, 'Tabla Giros');
+    if (tg) {
+      const m = rowsByLabel(tg); const r = (k) => m[norm(k)] || [];
+      const [pd, ad, cf] = r('Total Denues'), [ph, ah] = r('Total Habitantes'), [pv, av] = r('Total Viviendas');
+      out.ind.prom = { denues: nz(pd), hab: nz(ph), viv: nz(pv) };
+      out.ind.areaDenues = nz(ad) ?? out.ind.areaDenues; out.ind.areaHab = nz(ah) ?? out.ind.areaHab; out.ind.areaViv = nz(av) ?? out.ind.areaViv;
+      out.ind.conteo = nz(cf) ?? out.ind.conteo;
+      out.ind.pobMunicipio = nz(r('Población Municipio')[0]) ?? out.ind.pobMunicipio;
+      out.ind.pobLocalidad = nz(r('Población Localidad')[0]) ?? out.ind.pobLocalidad;
+      const p = pivotList(tg); out.ind.giros = p.rows; if (p.total != null) out.ind.areaDenues = p.total;
+    }
+    if (!out.ind.conteo) out.ind.conteo = '';
+    return out;
+  }
+
   function readFicha(wb) {
     const out = { tipo: 'ficha', ind: {}, gen: {}, avisos: [] };
     const res = findSheet(wb, 'Resumen Giros');
@@ -136,6 +170,7 @@
       const wb = XLSX.read(buf, { cellStyles: true, cellDates: true });
       const names = wb.SheetNames.map(norm);
       if (names.some((n) => n.includes('nuevo formato')) || names.includes('formato')) return readLev(wb);
+      if (names.includes('tabla giros') || (names.includes('indicadores') && names.some((n) => n.includes('base datos')))) return readFicha2026(wb);
       if (names.some((n) => n.includes('ficha potencial') || n.includes('resumen giros') || n.includes('grafica x giros'))) return readFicha(wb);
       // último intento: buscar el título del formato
       const first = wb.Sheets[wb.SheetNames[0]];

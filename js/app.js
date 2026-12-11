@@ -202,7 +202,9 @@ function app() {
         this.ocupado = 'Leyendo ' + f.name + '…';
         try {
           const r = await Importers.excel(f);
-          if (r.tipo === 'ficha') { this.aplicarFicha(r); avisos.push(`✔ Ficha Potencial: ${r.ind.giros?.length || 0} giros y ${r.ind.calles?.length || 0} calles cargados.`); }
+          if (r.tipo === 'ficha') { this.aplicarFicha(r); avisos.push(r.formato === '2026'
+            ? `✔ Datos Sociodemográficos y Giros: ${r.ind.giros?.length || 0} giros, ${this.fmtN(r.ind.areaDenues)} Denues, ${this.fmtN(r.ind.areaHab)} habitantes y ${this.fmtN(r.ind.areaViv)} viviendas en 1.5 km.`
+            : `✔ Ficha Potencial: ${r.ind.giros?.length || 0} giros y ${r.ind.calles?.length || 0} calles cargados.`); }
           else if (r.tipo === 'lev') { this.aplicarLev(r); avisos.push(`✔ Formato de Levantamiento: ${Object.keys(r.lev.marks).length} casillas marcadas.`); }
           avisos.push(...(r.avisos || []));
         } catch (e) { console.error(e); avisos.push('✖ No pude leer ' + f.name); }
@@ -210,11 +212,13 @@ function app() {
       this.ocupado = ''; this.msg(avisos.join('\n'), avisos.some((a) => a.startsWith('✖')) ? 'err' : 'ok');
     },
     aplicarFicha(r) {
-      const d = this.s.ind, x = r.ind;
-      if (x.giros?.length) d.giros = x.giros; if (x.calles?.length) d.calles = x.calles;
+      const d = this.s.ind, x = r.ind, nuevo = r.formato === '2026';
+      if (x.giros?.length) d.giros = x.giros;
+      if (nuevo) { d.calles = []; this.s.incluir.calles = false; } else if (x.calles?.length) { d.calles = x.calles; this.s.incluir.calles = true; }
       if (x.areaDenues != null) d.area.denues = x.areaDenues; if (x.areaHab != null) d.area.hab = x.areaHab; if (x.areaViv != null) d.area.viv = x.areaViv;
-      if (x.pobLocalidad != null) d.pobLocalidad = x.pobLocalidad; if (x.pobMunicipio != null && !d.pobMunicipio) d.pobMunicipio = x.pobMunicipio;
-      if (x.conteo != null && !d.conteo) d.conteo = x.conteo;
+      if (x.pobLocalidad != null) d.pobLocalidad = x.pobLocalidad;
+      if (x.pobMunicipio != null && (nuevo || !d.pobMunicipio)) d.pobMunicipio = x.pobMunicipio;
+      if (nuevo) d.conteo = x.conteo || ''; else if (x.conteo != null && !d.conteo) d.conteo = x.conteo;
       if (x.prom) for (const k of ['denues', 'hab', 'viv']) if (x.prom[k] != null) d.prom[k] = x.prom[k];
       if (r.gen.punto && !this.s.portada.punto) this.s.portada.punto = String(r.gen.punto);
       if (r.gen.punto && !d.resaltarCalle) d.resaltarCalle = String(r.gen.punto);
