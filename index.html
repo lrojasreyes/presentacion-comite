@@ -79,23 +79,12 @@
           <label class="f">Línea 1 (zona)<input x-model="s.portada.zona" placeholder="Zona Carnemart"></label>
           <label class="f">Línea 2 (municipio, estado)<input x-model="s.portada.plaza" placeholder="Xoxocotlán, Oaxaca"></label>
           <label class="f">Línea 3 (nombre del punto)<input x-model="s.portada.punto" placeholder="P. Xoxocotlán Santa Cruz"></label>
-          <label class="f">Título en la barra de cada lámina
+          <label class="f">Título en la parte superior de cada lámina
             <input x-model="s.tituloLamina" :placeholder="titulo">
             <small>Si lo dejas vacío se usa: <b x-text="titulo"></b></small></label>
         </div>
       </div>
 
-      <div class="card">
-        <h3>Logos de la barra inferior</h3>
-        <p class="muted">Marca los logos que aparecen abajo en las láminas (máximo 5 para que quepan bien).</p>
-        <div class="logos-pick">
-          <template x-for="l in LOGOS" :key="l.k">
-            <label class="lp" :class="{on: s.footerLogos.includes(l.k)}">
-              <input type="checkbox" :value="l.k" x-model="s.footerLogos"><img :src="l.f"><span x-text="l.t"></span>
-            </label>
-          </template>
-        </div>
-      </div>
     </section>
 
     <!-- ② CONDICIONES -->
@@ -195,7 +184,7 @@
         <div class="card lam" :class="{off: !m.incluir}">
           <div class="lam-h">
             <span class="lam-n" x-text="'Lámina ' + (i+1)"></span>
-            <input class="lam-t" x-model="m.titulo" list="dl-mapas" placeholder="Título (segundo renglón de la barra)">
+            <input class="lam-t" x-model="m.titulo" list="dl-mapas" placeholder="Subtítulo de la lámina">
             <label class="chk sm"><input type="checkbox" x-model="m.incluir"> Incluir</label>
             <button class="mini" @click="mover(s.mapas,i,-1)" title="Subir">▲</button><button class="mini" @click="mover(s.mapas,i,1)" title="Bajar">▼</button>
             <button class="mini danger" @click="eliminar(s.mapas,i)">🗑</button>
@@ -385,7 +374,7 @@
   <button type="button" class="mini danger" x-show="m.imgs[j]" @click.stop="quitar(m.imgs,j)">✕ Quitar</button></div>
 </div></template></div>
           <div class="lam-f">
-            <label class="chk sm"><input type="checkbox" x-model="m.sinBarra"> Sin barra de logos (página completa)</label>
+            <label class="chk sm"><input type="checkbox" x-model="m.sinBarra"> Sin título (imagen a página completa)</label>
             <button class="mini" @click="m.callouts.push({texto:'',resaltar:false})">＋ Recuadro de texto a la derecha</button>
           </div>
           <template x-for="(c, k) in m.callouts" :key="k">

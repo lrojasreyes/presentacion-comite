@@ -17,10 +17,9 @@
     return titulo(s).replace(/\s+–\s+/g, ' ');
   }
 
+  // Encabezado superior (sustituye al cintillo inferior con logos)
   function footer(s, sub) {
-    const logos = (s.footerLogos || []).map((k) => LOGOS.find((l) => l.k === k)).filter(Boolean)
-      .map((l) => `<img src="${l.f}" alt="${esc(l.t)}">`).join('');
-    return `<div class="ft"><div class="ft-logos">${logos}</div><div class="ft-ttl">${esc(titulo(s))}<br>${esc(sub)}</div></div>`;
+    return `<div class="hd"><div class="hd-t">${esc(titulo(s))}</div>${sub ? `<div class="hd-s">${esc(sub)}</div>` : ''}</div>`;
   }
   const frame = '<div class="frame"></div>';
   const img = (U, id, cls = '', fit = 'contain') => id && U(id) ? `<img class="${cls}" style="object-fit:${fit}" src="${U(id)}">` : '';
@@ -96,10 +95,10 @@
     if (c.incremento) items.push(`Incremento Anual : ${esc(c.incremento)}`);
     const r = rentaTexto(s); if (r) items.push(r);
     (c.otros || '').split('\n').map((x) => x.trim()).filter(Boolean).forEach((x) => items.push(esc(x)));
-    return `<div class="slide std">${frame}<div class="bd cond">
+    return `<div class="slide std nohd">${frame}<div class="bd cond">
       <div class="cond-l"><div class="h1">${esc(titulo(s))}<br>Condiciones Generales:</div>
         <ul class="bul">${items.map((i) => `<li>${i}</li>`).join('')}</ul>${matriz(s)}</div>
-      <div class="cond-r">${levantamiento(s)}</div></div>${footer(s, 'Condiciones y Características Entorno')}</div>`;
+      <div class="cond-r">${levantamiento(s)}</div></div></div>`;
   }
 
   // ---------- Láminas de imagen (mapas, viabilidad) ----------
@@ -178,9 +177,9 @@
     const tbl = `<table class="pv calle"><tr><th>Calle / Avenida</th><th>Cantidad</th></tr>${rows.map((r) => `<tr class="${hl && r.l.toUpperCase().includes(hl) ? 'hl' : ''}"><td>${esc(r.l)}</td><td>${fmt(r.v)}</td></tr>`).join('')}
       <tr class="tot"><td>Total general</td><td>${fmt(total)}</td></tr></table>`;
     return `<div class="slide std">${frame}<div class="bd ind cal${hasR ? '' : ' nor'}">
-      <div class="ind-l"><div class="h2">${esc(titulo(s))}<br><small>Principales Avenidas – Mayor Densidad de U. Económicas</small></div>${tbl}</div>
+      <div class="ind-l">${tbl}</div>
       <div class="ind-c">${barChart(rows, hasR ? 420 : 760, 520, { labelW: 190, cut: 32 })}</div>${rightImgs(U, A, B)}
-      </div>${footer(s, 'Indicadores')}</div>`;
+      </div>${footer(s, 'Indicadores · Principales Avenidas – Mayor Densidad de U. Económicas')}</div>`;
   }
 
   // ---------- Características del inmueble ----------
