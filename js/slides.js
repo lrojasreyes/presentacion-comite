@@ -22,7 +22,8 @@
     return `<div class="hd"><div class="hd-t">${esc(titulo(s))}</div>${sub ? `<div class="hd-s">${esc(sub)}</div>` : ''}</div>`;
   }
   const frame = '<div class="frame"></div>';
-  const img = (U, id, cls = '', fit = 'contain') => id && U(id) ? `<img class="${cls}" style="object-fit:${fit}" src="${U(id)}">` : '';
+  const img = (U, id, cls = '', fit = 'contain') => id && U(id) ? `<div class="cell${fit === 'cover' ? ' cover' : ''}"><img class="${cls}" src="${U(id)}"></div>` : '';
+  const mk = (m, def = 'ninguno') => ' mk-' + ((m && m !== 'auto') ? m : def);
 
   // ---------- 1. Portada ----------
   function portada(s) {
@@ -107,7 +108,7 @@
     if (!ids.length) return null;
     const fit = it.ajuste === 'llenar' ? 'cover' : 'contain';
     const calls = (it.callouts || []).filter((c) => c.texto && c.texto.trim());
-    const pics = `<div class="pics n${ids.length}">${ids.map((id) => img(U, id, '', fit)).join('')}</div>`;
+    const pics = `<div class="pics n${ids.length}${mk(it.marco)}">${ids.map((id) => img(U, id, '', fit)).join('')}</div>`;
     const callH = calls.length ? `<div class="calls">${calls.map((c) => `<div class="call${c.resaltar ? ' hl' : ''}">${nl(c.texto)}</div>`).join('')}</div>` : '';
     if (it.sinBarra) return `<div class="slide std nobar">${frame}<div class="bd imgs${calls.length ? ' withcalls' : ''}">${pics}${callH}</div></div>`;
     return `<div class="slide std">${frame}<div class="bd imgs${calls.length ? ' withcalls' : ''}">${pics}${callH}</div>${footer(s, it.titulo || defaultSub)}</div>`;
@@ -218,7 +219,7 @@
     const side = notas && ids.length;
     const fit = it.ajuste === 'llenar' ? 'cover' : 'contain';
     return `<div class="slide cons">${consHead(s, it.sec)}<div class="cs-bd${side ? ' side' : ''}${!notas ? ' nonotes' : ''}">
-      ${txt}<div class="pics n${ids.length}">${ids.map((id) => img(U, id, 'sh', fit)).join('')}</div></div>${bafarLogo}</div>`;
+      ${txt}<div class="pics n${ids.length}${mk(it.marco, 'sombra')}">${ids.map((id) => img(U, id, '', fit)).join('')}</div></div>${bafarLogo}</div>`;
   }
   function consTabla(s) {
     const t = s.cons.tabla; const rows = (t.rows || []).filter((r) => r.concepto && r.concepto.trim());
@@ -255,7 +256,7 @@
     (s.viab || []).filter((m) => m.incluir !== false).forEach((m, i) => add('viabilidad', imageSlide(s, U, m, m.titulo), 'viab' + i));
     if (s.cons.tipo && s.cons.tipo !== 'Ninguna') {
       (s.cons.slides || []).filter((m) => m.incluir !== false).forEach((m, i) => {
-        if (m.pdf) add('construccion', imageSlide(s, U, { imgs: m.imgs, sinBarra: true, ajuste: 'contain' }, ''), 'cpdf' + i);
+        if (m.pdf) add('construccion', imageSlide(s, U, { imgs: m.imgs, sinBarra: true, ajuste: 'contain', marco: m.marco || 'sombra' }, ''), 'cpdf' + i);
         else add('construccion', consSlide(s, U, m), 'cons' + i);
       });
       consTabla(s).forEach((h, i) => add('construccion', h, 'tab' + i));

@@ -147,3 +147,11 @@ code { background: #f1f4f9; padding: 2px 6px; border-radius: 5px; }
 @keyframes sp { to { transform: rotate(360deg); } }
 
 @media (max-width: 1250px) { .prev { display: none; } }
+
+.mk-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #44506a; }
+.mk-sel select { width: auto; padding: 4px 6px; font-size: 12px; }
+.modal-c.crop { width: 920px; }
+.crop-area { position: relative; display: flex; justify-content: center; background: #eef1f6; border-radius: 10px; padding: 10px; margin: 10px 0 14px; user-select: none; cursor: crosshair; }
+.crop-area img { max-width: 100%; max-height: 62vh; display: block; }
+.crop-in { position: relative; display: inline-block; overflow: hidden; }
+.crop-sel { position: absolute; border: 2px dashed #2f6fd6; background: rgba(47, 111, 214, .12); box-shadow: 0 0 0 9999px rgba(10, 20, 40, .45); pointer-events: none; }

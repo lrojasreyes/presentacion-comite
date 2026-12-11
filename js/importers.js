@@ -96,6 +96,40 @@
     return out;
   }
 
+
+  // Detecta el contenido de una página (quita márgenes blancos y el pie de página tipo "Bafar · … · 2/8")
+  function trimCanvas(cv, quitarPie = true) {
+    const W = cv.width, H = cv.height, cx = cv.getContext('2d');
+    const d = cx.getImageData(0, 0, W, H).data;
+    const ink = (i) => { const r = d[i], g = d[i + 1], b = d[i + 2]; return Math.min(r, g, b) < 232 || (Math.max(r, g, b) - Math.min(r, g, b) > 18 && Math.min(r, g, b) < 245); };
+    const rows = [];
+    for (let y = 0; y < H; y++) { let n = 0; for (let x = 0; x < W; x += 2) { if (ink((y * W + x) * 4) && ++n > 2) break; } if (n > 2) rows.push(y); }
+    if (!rows.length) return null;
+    let top = rows[0], bottom = rows[rows.length - 1];
+    if (quitarPie) {
+      for (let k = rows.length - 2; k >= 0; k--) {
+        if (rows[k + 1] - rows[k] >= 0.06 * H) { if (bottom - rows[k + 1] <= 0.10 * H) bottom = rows[k]; break; }
+        if (bottom - rows[k] > 0.10 * H) break;
+      }
+    }
+    let left = W, right = 0;
+    for (let y = top; y <= bottom; y += 2) for (let x = 0; x < W; x++) if (ink((y * W + x) * 4)) { if (x < left) left = x; break; }
+    for (let y = top; y <= bottom; y += 2) for (let x = W - 1; x >= 0; x--) if (ink((y * W + x) * 4)) { if (x > right) right = x; break; }
+    if (right <= left) return null;
+    const pad = Math.round(Math.max(W, H) * 0.012);
+    left = Math.max(0, left - pad); top = Math.max(0, top - pad); right = Math.min(W - 1, right + pad); bottom = Math.min(H - 1, bottom + pad);
+    const out = document.createElement('canvas'); out.width = right - left + 1; out.height = bottom - top + 1;
+    const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
+    o.drawImage(cv, left, top, out.width, out.height, 0, 0, out.width, out.height);
+    return out;
+  }
+  async function blobToCanvas(blob) {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo leer la imagen')); i.src = URL.createObjectURL(blob); });
+    const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0); return cv;
+  }
+  const toJpg = (cv) => new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.9));
+
   window.Importers = {
     async excel(file) {
       const buf = await file.arrayBuffer();
@@ -129,7 +163,7 @@
       if (!out) throw new Error('No se pudo convertir la imagen');
       return out;
     },
-    async pdfPages(file, onProgress) {
+    async pdfPages(file, onProgress, recortar = true) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
       const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
       const out = [];
@@ -139,10 +173,18 @@
         const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
         const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
         await page.render({ canvasContext: cx, viewport: vp }).promise;
-        out.push(await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.88)));
+        const t = recortar ? trimCanvas(cv, true) : null;
+        out.push(await toJpg(t || cv));
         onProgress && onProgress(i, pdf.numPages);
       }
       return out;
+    },
+    async autoTrim(blob) { const cv = await blobToCanvas(blob); const t = trimCanvas(cv, true); return t ? toJpg(t) : blob; },
+    async crop(blob, r) {
+      const cv = await blobToCanvas(blob);
+      const x = Math.round(r.x * cv.width), y = Math.round(r.y * cv.height), w = Math.max(2, Math.round(r.w * cv.width)), h = Math.max(2, Math.round(r.h * cv.height));
+      const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h);
+      return toJpg(o);
     },
     // Tabla pegada desde Excel (columnas separadas por tabulador)
     parsePasted(text) {

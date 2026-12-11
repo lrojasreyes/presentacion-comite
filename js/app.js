@@ -41,7 +41,7 @@ const SEC_PASO = { generales: 'generales', condiciones: 'condiciones', levantami
 function app() {
   return {
     s: nuevoEstado(), pasos: PASOS, paso: 'generales', urls: {}, draftId: null, drafts: [], verMis: false,
-    activo: null, aviso: '', avisoTipo: 'ok', ocupado: '', zoom: 0.42, guardado: '', pegarTabla: '', ayudaPdf: false,
+    activo: null, recorte: null, MARCOS: [['ninguno', 'Sin marco'], ['linea', 'Línea azul'], ['sombra', 'Sombra'], ['redondo', 'Esquinas redondas'], ['marco', 'Marco blanco']], aviso: '', avisoTipo: 'ok', ocupado: '', zoom: 0.42, guardado: '', pegarTabla: '', ayudaPdf: false,
     LEV_GROUPS, LEV_GENERALES, LEV_OPERACIONES, ESTRATEGIAS, MAPA_TIPOS, VIAB_TIPOS, LOGOS, CONS_TEMPLATES,
 
     async init() {
@@ -57,7 +57,7 @@ function app() {
     // ---------- proyectos ----------
     nuevo(confirmar = true) {
       if (confirmar && !confirm('¿Empezar una presentación nueva? La actual queda guardada en "Mis presentaciones".')) return;
-      this.s = nuevoEstado(); this.draftId = 'p' + Date.now().toString(36); this.aplicarPlantillaCons('Terreno', false); this.paso = 'generales';
+      this.s = nuevoEstado(); this.draftId = 'p' + Date.now().toString(36); this.aplicarPlantillaCons('Terreno', false); this.normalizarMarcos(); this.paso = 'generales';
       this.verMis = false;
     },
     nombreProyecto() { return [this.s.marca, this.s.portada.punto || this.s.lev.nombre || 'Sin nombre'].join(' · '); },
@@ -72,7 +72,7 @@ function app() {
       const d = await Store.getDraft(id); if (!d) return;
       const base = nuevoEstado(); this.s = Object.assign(base, d.state);
       for (const k of ['portada', 'incluir', 'cond', 'lev', 'ind', 'inm', 'cons']) this.s[k] = Object.assign(nuevoEstado()[k], d.state[k] || {});
-      this.draftId = id; await this.cargarImagenes(); this.verMis = false; localStorage.setItem('gc-ultimo', id);
+      this.draftId = id; this.normalizarMarcos(); await this.cargarImagenes(); this.verMis = false; localStorage.setItem('gc-ultimo', id);
     },
     async borrar(id) {
       if (!confirm('¿Borrar esta presentación de este navegador? No se puede deshacer.')) return;
@@ -94,7 +94,7 @@ function app() {
       try {
         const d = JSON.parse(await file.text()); if (d.tipo !== 'presentacion-comite') throw 0;
         for (const [id, du] of Object.entries(d.imgs || {})) { const b = await (await fetch(du)).blob(); await Store.putImage(id, b); this.urls[id] = URL.createObjectURL(b); }
-        this.draftId = 'p' + Date.now().toString(36); this.s = Object.assign(nuevoEstado(), d.state); await this.guardar(); this.msg('Presentación abierta.');
+        this.draftId = 'p' + Date.now().toString(36); this.s = Object.assign(nuevoEstado(), d.state); this.normalizarMarcos(); await this.guardar(); this.msg('Presentación abierta.');
       } catch (e) { this.msg('Ese archivo no es una presentación guardada desde esta app.', 'err'); }
     },
 
@@ -153,7 +153,7 @@ function app() {
     },
 
     // ---------- listas de láminas ----------
-    agregarLamina(lista, titulo, extra = {}) { lista.push(Object.assign({ titulo, imgs: [null], ajuste: 'completa', incluir: true, callouts: [] }, extra)); },
+    agregarLamina(lista, titulo, extra = {}) { lista.push(Object.assign({ titulo, imgs: [null], ajuste: 'completa', incluir: true, callouts: [], marco: 'ninguno' }, extra)); },
     mover(lista, i, d) { const j = i + d; if (j < 0 || j >= lista.length) return; const [x] = lista.splice(i, 1); lista.splice(j, 0, x); },
     eliminar(lista, i) { if (confirm('¿Quitar esta lámina?')) lista.splice(i, 1); },
     async importarPdf(file, destino) {
@@ -161,13 +161,36 @@ function app() {
         const pages = await Importers.pdfPages(file, (i, n) => { this.ocupado = `Leyendo PDF… página ${i} de ${n}`; });
         for (const [i, b] of pages.entries()) {
           const id = await this.guardarImagen(b);
-          if (destino === 'cons') this.s.cons.slides.push({ pdf: true, sec: `PDF ${file.name} · pág. ${i + 1}`, imgs: [id], incluir: true });
-          else this.s.viab.push({ titulo: '', imgs: [id], ajuste: 'completa', incluir: true, sinBarra: true, callouts: [] });
+          if (destino === 'cons') this.s.cons.slides.push({ pdf: true, sec: `PDF ${file.name} · pág. ${i + 1}`, imgs: [id], incluir: true, marco: 'sombra' });
+          else this.s.viab.push({ titulo: '', imgs: [id], ajuste: 'completa', incluir: true, sinBarra: true, callouts: [], marco: 'sombra' });
         }
         this.msg(`Listo: agregué ${pages.length} página(s) del PDF como láminas.`);
       } catch (e) { console.error(e); this.msg('No pude leer ese PDF.', 'err'); }
       this.ocupado = '';
     },
+
+    normalizarMarcos() {
+      (this.s.mapas || []).forEach((x) => { if (!x.marco) x.marco = 'ninguno'; });
+      (this.s.viab || []).forEach((x) => { if (!x.marco) x.marco = x.sinBarra ? 'sombra' : 'ninguno'; });
+      (this.s.cons.slides || []).forEach((x) => { if (!x.marco) x.marco = 'sombra'; });
+    },
+    // ---------- recorte ----------
+    abrirRecorte(obj, key) { this.recorte = { obj, key, url: this.U(obj[key]), sel: null, drag: null }; },
+    _pt(ev) { const r = this.$refs.cropImg.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) }; },
+    cropDown(ev) { ev.preventDefault(); const p = this._pt(ev); this.recorte.drag = p; this.recorte.sel = { x: p.x, y: p.y, w: 0, h: 0 }; },
+    cropMove(ev) { const R = this.recorte; if (!R || !R.drag) return; const p = this._pt(ev); R.sel = { x: Math.min(p.x, R.drag.x), y: Math.min(p.y, R.drag.y), w: Math.abs(p.x - R.drag.x), h: Math.abs(p.y - R.drag.y) }; },
+    cropUp() { if (this.recorte) this.recorte.drag = null; },
+    selStyle() { const z = this.recorte?.sel; return z ? `left:${z.x * 100}%;top:${z.y * 100}%;width:${z.w * 100}%;height:${z.h * 100}%` : ''; },
+    async aplicarRecorte(auto = false) {
+      const R = this.recorte; if (!R) return;
+      if (!auto && (!R.sel || R.sel.w < 0.02 || R.sel.h < 0.02)) { this.msg('Primero arrastra sobre la imagen para marcar la parte que quieres conservar.', 'err'); return; }
+      const { obj, key } = R; this.recorte = null;
+      await this.conImagen('Recortando…', obj, key, async () => {
+        const blob = await (await fetch(this.U(obj[key]))).blob();
+        return auto ? Importers.autoTrim(blob) : Importers.crop(blob, R.sel);
+      });
+    },
+    aplicarMarcoATodas(lista, m) { lista.forEach((x) => (x.marco = m)); this.msg('Marco aplicado a todas las láminas de esta sección.'); },
 
     // ---------- Excel ----------
     async importarExcel(files) {
@@ -223,7 +246,7 @@ function app() {
       c.slides = CONS_TEMPLATES[tipo].map((t) => {
         const o = prev[t.key];
         const imgs = Array.from({ length: t.n }, (_, i) => (o && o.imgs ? o.imgs[i] : null) || null);
-        return { key: t.key, sec: t.sec, lab: t.lab, n: t.n, imgs, notas: o ? o.notas : '', ajuste: o ? o.ajuste : 'completa', incluir: true };
+        return { key: t.key, sec: t.sec, lab: t.lab, n: t.n, imgs, notas: o ? o.notas : '', ajuste: o ? o.ajuste : 'completa', marco: o?.marco || 'sombra', incluir: true };
       }).concat(pdfs);
     },
     rentaCallout() {
