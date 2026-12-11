@@ -162,7 +162,7 @@ function app() {
         for (const [i, b] of pages.entries()) {
           const id = await this.guardarImagen(b);
           if (destino === 'cons') this.s.cons.slides.push({ pdf: true, sec: `PDF ${file.name} · pág. ${i + 1}`, imgs: [id], incluir: true, marco: 'sombra' });
-          else this.s.viab.push({ titulo: '', imgs: [id], ajuste: 'completa', incluir: true, sinBarra: true, callouts: [], marco: 'sombra' });
+          else this.s.viab.push({ titulo: '', imgs: [id], ajuste: 'completa', incluir: true, sinBarra: true, callouts: [], marco: 'sombra', fondo: true, alinear: 'derecha', escala: 100 });
         }
         this.msg(`Listo: agregué ${pages.length} página(s) del PDF como láminas.`);
       } catch (e) { console.error(e); this.msg('No pude leer ese PDF.', 'err'); }
@@ -171,7 +171,7 @@ function app() {
 
     normalizarMarcos() {
       (this.s.mapas || []).forEach((x) => { if (!x.marco) x.marco = 'ninguno'; });
-      (this.s.viab || []).forEach((x) => { if (!x.marco) x.marco = x.sinBarra ? 'sombra' : 'ninguno'; });
+      (this.s.viab || []).forEach((x) => { if (!x.marco) x.marco = x.sinBarra ? 'sombra' : 'ninguno'; if (x.fondo === undefined) x.fondo = true; if (!x.alinear) x.alinear = 'derecha'; if (!x.escala) x.escala = 100; });
       (this.s.cons.slides || []).forEach((x) => { if (!x.marco) x.marco = 'sombra'; });
     },
     // ---------- recorte ----------
@@ -190,6 +190,7 @@ function app() {
         return auto ? Importers.autoTrim(blob) : Importers.crop(blob, R.sel);
       });
     },
+    aplicarDisenoViab(m) { this.s.viab.forEach((x) => { x.fondo = m.fondo; x.alinear = m.alinear; x.escala = m.escala; x.marco = m.marco; }); this.msg('Fondo, alineación, tamaño y marco aplicados a todas las láminas de Viabilidad.'); },
     aplicarMarcoATodas(lista, m) { lista.forEach((x) => (x.marco = m)); this.msg('Marco aplicado a todas las láminas de esta sección.'); },
 
     // ---------- Excel ----------

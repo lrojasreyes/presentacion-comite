@@ -47,7 +47,7 @@
     <template x-for="p in pasos" :key="p.k">
       <button class="step" :class="{on: paso===p.k}" @click="irA(p.k)"><span class="n" x-text="p.i"></span><span x-text="p.t"></span></button>
     </template>
-    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.3</small></div>
+    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.4</small></div>
   </nav>
 
   <!-- Formulario -->
@@ -390,6 +390,16 @@
           </div>
           <div class="lam-f"><label class="mk-sel">🖼️ Marco <select x-model="m.marco"><template x-for="o in MARCOS" :key="o[0]"><option :value="o[0]" x-text="o[1]"></option></template></select></label>
             <button class="mini" @click="aplicarMarcoATodas(s.viab, m.marco||'ninguno')">Usar este marco en todas</button></div>
+          <div class="diseno">
+            <label class="chk sm"><input type="checkbox" x-model="m.fondo"> Fondo BAFAR (león)</label>
+            <span class="lbl-in">Alinear</span>
+            <span class="seg sm">
+              <button :class="{on: m.alinear==='izquierda'}" @click="m.alinear='izquierda'">◧ Izquierda</button>
+              <button :class="{on: m.alinear==='centro'}" @click="m.alinear='centro'">▣ Centro</button>
+              <button :class="{on: !m.alinear || m.alinear==='derecha'}" @click="m.alinear='derecha'">◨ Derecha</button></span>
+            <label class="escala">Tamaño <input type="range" min="40" max="100" step="2" x-model.number="m.escala"><b x-text="(m.escala||100)+'%'"></b></label>
+            <button class="mini" @click="aplicarDisenoViab(m)">Usar este diseño en todas</button>
+          </div>
           <template x-for="(c, k) in m.callouts" :key="k">
             <div class="callrow">
               <textarea rows="2" x-model="c.texto" :placeholder="c.auto==='renta' ? (rentaCallout() || 'Reducción de $25,000 de renta') + '  (se llena solo con la renta)' : 'Ej. Utilidad de $336,246'"></textarea>
@@ -400,7 +410,7 @@
         </div>
       </template>
       <datalist id="dl-viab"><template x-for="t in VIAB_TIPOS"><option :value="t"></option></template></datalist>
-      <div class="add-row"><button class="btn ghost" @click="agregarLamina(s.viab,'')">＋ Agregar lámina</button></div>
+      <div class="add-row"><button class="btn ghost" @click="agregarLamina(s.viab,'',{fondo:true,alinear:'derecha',escala:100})">＋ Agregar lámina</button></div>
       <div class="nav-btm"><button class="btn" @click="irA('construccion')">Siguiente: Construcción →</button></div>
     </section>
 

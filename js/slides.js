@@ -108,10 +108,14 @@
     if (!ids.length) return null;
     const fit = it.ajuste === 'llenar' ? 'cover' : 'contain';
     const calls = (it.callouts || []).filter((c) => c.texto && c.texto.trim());
-    const pics = `<div class="pics n${ids.length}${mk(it.marco)}">${ids.map((id) => img(U, id, '', fit)).join('')}</div>`;
+    const esc = Math.max(30, Math.min(100, parseInt(it.escala) || 100));
+    const al = it.alinear || 'centro';
+    const pics = `<div class="pics n${ids.length}${mk(it.marco)}" style="--esc:${esc}%">${ids.map((id) => img(U, id, '', fit)).join('')}</div>`;
     const callH = calls.length ? `<div class="calls">${calls.map((c) => `<div class="call${c.resaltar ? ' hl' : ''}">${nl(c.texto)}</div>`).join('')}</div>` : '';
-    if (it.sinBarra) return `<div class="slide std nobar">${frame}<div class="bd imgs${calls.length ? ' withcalls' : ''}">${pics}${callH}</div></div>`;
-    return `<div class="slide std">${frame}<div class="bd imgs${calls.length ? ' withcalls' : ''}">${pics}${callH}</div>${footer(s, it.titulo || defaultSub)}</div>`;
+    const bg = it.fondo ? '<img class="slide-bg" src="assets/fondo_bafar.jpg">' : '';
+    const body = `<div class="bd imgs al-${al}${calls.length ? ' withcalls' : ''}">${pics}${callH}</div>`;
+    if (it.sinBarra) return `<div class="slide std nobar${it.fondo ? ' conbg' : ''}">${bg}${frame}${body}</div>`;
+    return `<div class="slide std${it.fondo ? ' conbg' : ''}">${bg}${frame}${body}${footer(s, it.titulo || defaultSub)}</div>`;
   }
 
   // ---------- Indicadores ----------

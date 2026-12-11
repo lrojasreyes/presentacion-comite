@@ -73,7 +73,12 @@
 
 /* imágenes a lámina completa */
 .imgs { display: flex; gap: 10px; padding: 6px; }
-.imgs .pics { flex: 1; display: grid; gap: 10px; min-width: 0; min-height: 0; }
+.imgs .pics { flex: 0 1 var(--esc, 100%); height: var(--esc, 100%); align-self: center; display: grid; gap: 10px; min-width: 0; min-height: 0; }
+.imgs.al-derecha { justify-content: flex-end; } .imgs.al-izquierda { justify-content: flex-start; } .imgs.al-centro { justify-content: center; }
+.imgs.al-derecha .cell { justify-content: flex-end; } .imgs.al-izquierda .cell { justify-content: flex-start; }
+.slide-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.slide.conbg .bd, .slide.conbg .hd { z-index: 1; }
+.slide.conbg .pics .cell img { background: #fff; }
 .pics.n1 { grid-template-columns: 1fr; }
 .pics.n2 { grid-template-columns: 1fr 1fr; }
 .pics.n3 { grid-template-columns: 1fr 1fr 1fr; }
