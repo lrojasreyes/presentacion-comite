@@ -101,35 +101,54 @@ function app() {
     // ---------- imágenes ----------
     U(id) { return id ? this.urls[id] : null; },
     async guardarImagen(fileOrBlob) {
-      const blob = await Importers.image(fileOrBlob);
+      if (!fileOrBlob) throw new Error('El portapapeles no trae una imagen');
+      const conLimite = (pr, ms, txt) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(txt)), ms))]);
+      let blob;
+      try { blob = await conLimite(Importers.image(fileOrBlob), 20000, 'Tardó demasiado en procesar la imagen'); }
+      catch (e) { console.warn('Se usa la imagen original:', e); blob = fileOrBlob; }
       const id = 'img_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-      await Store.putImage(id, blob); this.urls[id] = URL.createObjectURL(blob); return id;
+      this.urls[id] = URL.createObjectURL(blob);
+      try { await conLimite(Store.putImage(id, blob), 10000, 'El navegador no respondió al guardar'); }
+      catch (e) { console.warn(e); this.msg('La imagen sí se puso, pero este navegador no la pudo guardar para después (' + e.message + '). Usa "Guardar archivo" antes de cerrar.', 'err'); }
+      return id;
+    },
+    async conImagen(texto, obj, key, fuente) {
+      this.ocupado = texto;
+      try { obj[key] = await this.guardarImagen(await fuente()); }
+      catch (e) { console.error(e); this.msg('No se pudo poner la imagen: ' + (e.message || e) + '\nPrueba con "Elegir archivo".', 'err'); }
+      finally { this.ocupado = ''; }
     },
     seleccionar(obj, key) { this.activo = { obj, key }; },
     esActivo(obj, key) { return this.activo && this.activo.obj === obj && this.activo.key === key; },
     elegir(obj, key) {
       this.seleccionar(obj, key);
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-      inp.onchange = async () => { if (inp.files[0]) { this.ocupado = 'Cargando imagen…'; obj[key] = await this.guardarImagen(inp.files[0]); this.ocupado = ''; } };
+      inp.onchange = () => { if (inp.files[0]) this.conImagen('Cargando imagen…', obj, key, async () => inp.files[0]); };
       inp.click();
     },
     async soltar(ev, obj, key) {
       const f = [...(ev.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/'));
-      if (f) { this.ocupado = 'Cargando imagen…'; obj[key] = await this.guardarImagen(f); this.ocupado = ''; }
+      if (f) await this.conImagen('Cargando imagen…', obj, key, async () => f);
+      else this.msg('Eso no parece una imagen. Arrastra un archivo JPG o PNG.', 'err');
     },
     async onPaste(e) {
       const tag = (e.target.tagName || '').toLowerCase();
-      const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
-      if (!item) return;
+      const items = [...(e.clipboardData?.items || [])];
+      const item = items.find((i) => i.kind === 'file' && i.type.startsWith('image/')) || items.find((i) => i.type.startsWith('image/'));
+      if (!item) {
+        if (this.activo && tag !== 'textarea' && tag !== 'input') this.msg('Lo que copiaste no es una imagen. Copia la captura (por ejemplo con Windows + Shift + S) y vuelve a pegar.', 'err');
+        return;
+      }
       if ((tag === 'textarea' || tag === 'input') && !this.activo) return;
       if (!this.activo) { this.msg('Primero da clic en el recuadro de la imagen y luego pega con Ctrl + V.', 'err'); return; }
-      e.preventDefault(); this.ocupado = 'Pegando imagen…';
-      this.activo.obj[this.activo.key] = await this.guardarImagen(item.getAsFile()); this.ocupado = '';
+      e.preventDefault();
+      const { obj, key } = this.activo; const file = item.getAsFile();
+      await this.conImagen('Pegando imagen…', obj, key, async () => file);
     },
     quitar(obj, key) { obj[key] = null; },
     async agregarFotos(arr) {
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
-      inp.onchange = async () => { this.ocupado = 'Cargando fotos…'; for (const f of inp.files) arr.push(await this.guardarImagen(f)); this.ocupado = ''; };
+      inp.onchange = async () => { this.ocupado = 'Cargando fotos…'; try { for (const f of inp.files) arr.push(await this.guardarImagen(f)); } catch (e) { this.msg('No se pudo cargar una foto: ' + e.message, 'err'); } finally { this.ocupado = ''; } };
       inp.click();
     },
 

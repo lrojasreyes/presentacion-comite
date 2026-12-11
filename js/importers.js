@@ -110,12 +110,24 @@
     },
     // Reduce la imagen para que el PDF no pese de más (máx. 2400 px por lado)
     async image(fileOrBlob, max = 2400) {
-      const bmp = await createImageBitmap(fileOrBlob);
-      const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-      const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+      // 1) método rápido; 2) si falla, método clásico con <img>
+      let src, w0, h0;
+      try { src = await createImageBitmap(fileOrBlob); w0 = src.width; h0 = src.height; }
+      catch (e) {
+        src = await new Promise((res, rej) => {
+          const im = new Image(); const u = URL.createObjectURL(fileOrBlob);
+          im.onload = () => res(im); im.onerror = () => rej(new Error('El navegador no pudo leer la imagen (formato ' + (fileOrBlob.type || 'desconocido') + ')'));
+          im.src = u;
+        });
+        w0 = src.naturalWidth; h0 = src.naturalHeight;
+      }
+      const k = Math.min(1, max / Math.max(w0, h0));
+      const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(bmp, 0, 0, w, h);
-      return new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.88));
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(src, 0, 0, w, h);
+      const out = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.88));
+      if (!out) throw new Error('No se pudo convertir la imagen');
+      return out;
     },
     async pdfPages(file, onProgress) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';

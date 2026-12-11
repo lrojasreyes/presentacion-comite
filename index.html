@@ -47,7 +47,7 @@
     <template x-for="p in pasos" :key="p.k">
       <button class="step" :class="{on: paso===p.k}" @click="irA(p.k)"><span class="n" x-text="p.i"></span><span x-text="p.t"></span></button>
     </template>
-    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.</div>
+    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.2</small></div>
   </nav>
 
   <!-- Formulario -->
@@ -504,7 +504,7 @@
 </div>
 
 <div class="toast" :class="avisoTipo" x-show="aviso" x-transition @click="aviso=''"><pre x-text="aviso"></pre></div>
-<div class="busy" x-show="ocupado" x-transition><div class="spin"></div><span x-text="ocupado"></span></div>
+<div class="busy" x-show="ocupado" x-transition @click="ocupado=''" title="Clic para cerrar"><div class="spin"></div><span x-text="ocupado"></span></div>
 <div id="print-root"></div>
 </body>
 </html>
