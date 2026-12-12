@@ -134,6 +134,32 @@ table.pv tr.hl td { outline: 3px solid #f5e400; outline-offset: -2px; }
 table.pv.calle { font-size: 12.5px; }
 table.pv.calle td { padding: 2px 5px; border-bottom: 1px solid #e8ecf2; }
 
+/* indicadores con diseño del Excel origen */
+.indx { display: flex; gap: 18px; padding: 6px 14px 4px; }
+.ix-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.indx .ind-r { flex: 0 0 360px; }
+table.cmpx { border-collapse: collapse; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 15px; color: #000; width: 640px; max-width: 100%; }
+table.cmpx th, table.cmpx td { border: 1px solid #000; padding: 2px 8px; height: 24px; }
+table.cmpx tr.h th { background: #ddebf7; font-weight: 700; text-align: center; line-height: 1.15; padding: 4px 8px; }
+table.cmpx tr.h th:first-child { text-align: left; }
+table.cmpx td { text-align: right; }
+table.cmpx td:first-child { text-align: left; }
+table.cmpx td.c { text-align: center; }
+table.cmpx tr.p td { background: #ddebf7; font-weight: 700; }
+table.cmpx th:nth-child(1) { width: 40%; } table.cmpx th:nth-child(2) { width: 20%; } table.cmpx th:nth-child(3), table.cmpx th:nth-child(4) { width: 20%; }
+.ix-row { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.25fr; gap: 22px; }
+.indx.nor .ix-row { grid-template-columns: 1fr 1.4fr; }
+.ix-t { min-height: 0; display: flex; }
+table.pvx { border-collapse: collapse; width: 100%; height: 100%; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 14px; color: #000; }
+table.pvx td, table.pvx th { padding: 0 6px; }
+table.pvx td:last-child, table.pvx th:last-child { text-align: right; }
+table.pvx tr.h th { background: #ddebf7; font-weight: 700; text-align: left; border-bottom: 1px solid #9bc2e6; height: 24px; }
+table.pvx tr.t td { background: #ddebf7; font-weight: 700; border-top: 1px solid #9bc2e6; height: 24px; }
+.ix-g { min-height: 0; min-width: 0; border: 1px solid #d9d9d9; background: #fff; padding: 10px 12px 6px; display: flex; }
+.ix-g .chart { width: 100%; height: 100%; }
+.ix-g .chart .bl, .ix-g .chart .bv { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 14px; fill: #404040; }
+.ix-g .chart .gl { stroke: #d9d9d9; }
+
 /* características */
 .car { display: flex; gap: 22px; padding: 14px 18px 10px 26px; }
 .car-l { flex: 0 0 52%; display: flex; flex-direction: column; gap: 14px; min-height: 0; }

@@ -142,16 +142,18 @@
   // ---------- Indicadores ----------
   function barChart(rows, w, h, opts = {}) {
     if (!rows.length) return '';
+    if (opts.reverse) rows = rows.slice().reverse();
+    const gid = 'gx' + Math.random().toString(36).slice(2, 8);
     const max0 = Math.max(...rows.map((r) => r.v), 1);
     const max = (() => { const raw = max0 / 5, mag = Math.pow(10, Math.floor(Math.log10(raw || 1))); const st = [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) * mag; return Math.ceil(max0 / st) * st; })();
     const lw = opts.labelW ?? 150, top = 6, rh = (h - top - 22) / rows.length;
     const bw = w - lw - 46;
     let g = '';
     rows.forEach((r, i) => {
-      const y = top + i * rh, bh = Math.max(3, rh * 0.62), L = (r.v / max) * bw;
+      const y = top + i * rh, bh = Math.max(3, rh * (opts.excel ? 0.7 : 0.62)), L = (r.v / max) * bw;
       const lab = r.l.length > (opts.cut || 30) ? r.l.slice(0, (opts.cut || 30) - 1) + '…' : r.l;
       g += `<text x="${lw - 6}" y="${y + rh / 2 + 4}" text-anchor="end" class="bl">${esc(lab)}</text>`;
-      g += `<rect x="${lw}" y="${y + (rh - bh) / 2}" width="${L}" height="${bh}" class="bb"/>`;
+      g += `<rect x="${lw}" y="${y + (rh - bh) / 2}" width="${L}" height="${bh}" class="bb"${opts.excel ? ` style="fill:url(#${gid})"` : ''}/>`;
       g += `<text x="${lw + L + 5}" y="${y + rh / 2 + 4}" class="bv">${fmt(r.v)}</text>`;
     });
     const raw = max / 5, mag = Math.pow(10, Math.floor(Math.log10(raw))), stepN = [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) * mag;
@@ -160,7 +162,8 @@
       const x = lw + (bw * t) / ticks, val = stepN * t;
       ax += `<line x1="${x}" y1="${top}" x2="${x}" y2="${h - 20}" class="gl"/><text x="${x}" y="${h - 5}" text-anchor="middle" class="bv">${fmt(val)}</text>`;
     }
-    return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">${ax}${g}</svg>`;
+    const defs = opts.excel ? `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a7fb8"/><stop offset=".55" stop-color="#1f5f93"/><stop offset="1" stop-color="#174a73"/></linearGradient></defs>` : '';
+    return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">${defs}${ax}${g}</svg>`;
   }
   function rightImgs(U, a, b) {
     const A = a && U(a), B = b && U(b);
@@ -178,17 +181,22 @@
     const rows = topRows(d.giros, 22);
     const total = (d.giros || []).reduce((a, r) => a + (num(r.v) || 0), 0);
     const hasR = (d.imgA && U(d.imgA)) || (d.imgB && U(d.imgB));
-    const comp = `<table class="comp"><tr><th>Comparativo Datos<br>(1.5 Km)</th><th>Prom.<br>CMT</th><th>Area a 1.5 km<br>Punto</th><th>Conteo<br>Físico</th></tr>
-      <tr><td>Total Denues</td><td>${fmt(d.prom.denues)}</td><td>${fmt(d.area.denues)}</td><td>${fmt(d.conteo)}</td></tr>
-      <tr class="sh"><td>Total Habitantes</td><td>${fmt(d.prom.hab)}</td><td>${fmt(d.area.hab)}</td><td></td></tr>
+    const conteo = num(d.conteo) ? fmt(d.conteo) : '-';
+    // Comparativo con la misma cuadrícula y colores del Excel origen
+    const comp = `<table class="cmpx">
+      <tr class="h"><th>Comparativo Datos (1.5 Km)</th><th>Prom. CMT</th><th>Area a 1.5<br>km Punto</th><th>Conteo<br>Fisico</th></tr>
+      <tr><td>Total Denues</td><td>${fmt(d.prom.denues)}</td><td>${fmt(d.area.denues)}</td><td class="c">${conteo}</td></tr>
+      <tr><td>Total Habitantes</td><td>${fmt(d.prom.hab)}</td><td>${fmt(d.area.hab)}</td><td></td></tr>
       <tr><td>Total Viviendas</td><td>${fmt(d.prom.viv)}</td><td>${fmt(d.area.viv)}</td><td></td></tr>
-      <tr class="sh"><td>Poblacion localidad</td><td>${fmt(d.pobLocalidad)}</td><td class="nb"></td><td class="nb"></td></tr>
-      <tr><td>Poblacion municipio</td><td>${fmt(d.pobMunicipio)}</td><td class="nb"></td><td class="nb"></td></tr></table>`;
-    const tbl = `<table class="pv"><tr><th>Giro</th><th>Cantidad</th></tr>${rows.map((r) => `<tr><td>${esc(r.l)}</td><td>${fmt(r.v)}</td></tr>`).join('')}
-      <tr class="tot"><td>Total general</td><td>${fmt(total)}</td></tr></table>`;
-    const cw = hasR ? 470 : 860;
-    return `<div class="slide std">${frame}<div class="bd ind${hasR ? '' : ' nor'}">
-      <div class="ind-l">${comp}<div class="tw">${tbl}</div></div><div class="ind-c">${barChart(rows, cw, 620, { labelW: 165 })}</div>${rightImgs(U, d.imgA, d.imgB)}
+      <tr class="p"><td>Población Municipio</td><td>${fmt(d.pobMunicipio)}</td><td></td><td></td></tr>
+      <tr class="p"><td>Población Localidad</td><td>${fmt(d.pobLocalidad)}</td><td></td><td></td></tr></table>`;
+    const tbl = `<table class="pvx"><tr class="h"><th>Etiquetas de fila</th><th>Suma de Cantidad</th></tr>${rows.map((r) => `<tr><td>${esc(r.l)}</td><td>${fmt(r.v)}</td></tr>`).join('')}
+      <tr class="t"><td>Total general</td><td>${fmt(total)}</td></tr></table>`;
+    const cw = hasR ? 470 : 700;
+    return `<div class="slide std">${frame}<div class="bd indx${hasR ? '' : ' nor'}">
+      <div class="ix-l">${comp}
+        <div class="ix-row"><div class="ix-t">${tbl}</div><div class="ix-g">${barChart(rows, cw, 445, { labelW: 175, reverse: true, excel: true })}</div></div>
+      </div>${rightImgs(U, d.imgA, d.imgB)}
       </div>${footer(s, 'Indicadores')}</div>`;
   }
   function calles(s, U) {
