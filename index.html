@@ -47,7 +47,7 @@
     <template x-for="p in pasos" :key="p.k">
       <button class="step" :class="{on: paso===p.k}" @click="irA(p.k)"><span class="n" x-text="p.i"></span><span x-text="p.t"></span></button>
     </template>
-    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.7</small></div>
+    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.8</small></div>
   </nav>
 
   <!-- Formulario -->
@@ -453,7 +453,7 @@
     <section x-show="paso==='construccion'">
       <h2>⑧ Construcción</h2>
       <div class="card">
-        <label class="lbl">¿Qué tipo de inmueble es? <small class="muted">(cambia las láminas de esta sección)</small></label>
+        <label class="lbl">¿Qué tipo de inmueble es?</label>
         <div class="seg big">
           <button :class="{on: s.cons.tipo==='Terreno'}" @click="aplicarPlantillaCons('Terreno')">🏗️ Terreno</button>
           <button :class="{on: s.cons.tipo==='Local'}" @click="aplicarPlantillaCons('Local')">🏬 Local</button>
@@ -470,54 +470,75 @@
             <input type="file" accept="application/pdf" hidden @change="importarPdf($event.target.files[0],'cons'); $event.target.value=''">
           </label>
         </div>
-        <p class="muted">Las láminas sin fotos ni notas <b>no</b> salen en el PDF.</p>
-        <template x-for="(m, i) in s.cons.slides" :key="i">
+        <!-- LAYOUT TIPO -->
+        <div class="card">
+          <h3>📐 Layout tipo</h3>
+          <p class="muted">Sube el layout como imagen o PDF. Cada página del PDF se vuelve una lámina. Con <b>＋ Agregar página</b> sumas más.</p>
+          <label class="drop" @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')"
+            @drop.prevent="$el.classList.remove('drag'); subirLayout([...$event.dataTransfer.files])">
+            📐 Arrastra aquí la imagen o el PDF del layout, o <u>da clic para elegirlo</u>
+            <input type="file" accept="image/*,application/pdf" multiple hidden @change="subirLayout([...$event.target.files]); $event.target.value=''">
+          </label>
+        </div>
+        <template x-for="(m, i) in s.cons.layout" :key="i">
           <div class="card lam" :class="{off: !m.incluir}">
             <div class="lam-h">
-              <span class="lam-n" x-text="m.sec"></span><b class="lam-lab" x-text="m.lab"></b>
+              <span class="lam-n" x-text="'Página ' + (i+1)"></span>
+              <input class="lam-t" x-model="m.titulo" placeholder="Layout tipo">
               <label class="chk sm"><input type="checkbox" x-model="m.incluir"> Incluir</label>
-              <template x-if="m.pdf"><span><button class="mini" @click="mover(s.cons.slides,i,-1)">▲</button><button class="mini" @click="mover(s.cons.slides,i,1)">▼</button><button class="mini danger" @click="s.cons.slides.splice(i,1)">🗑</button></span></template>
+              <button class="mini" @click="mover(s.cons.layout,i,-1)" title="Subir">▲</button><button class="mini" @click="mover(s.cons.layout,i,1)" title="Bajar">▼</button>
+              <button class="mini danger" x-show="s.cons.layout.length>1" @click="eliminar(s.cons.layout,i)">🗑</button>
             </div>
-            <div class="lam-f"><label class="mk-sel">🖼️ Marco <select x-model="m.marco"><template x-for="o in MARCOS" :key="o[0]"><option :value="o[0]" x-text="o[1]"></option></template></select></label>
-            <button class="mini" @click="aplicarMarcoATodas(s.cons.slides, m.marco||'sombra')">Usar este marco en todas</button></div>
-            <div class="slots" :class="'n'+Math.min(m.imgs.length,4)"><template x-for="(id, j) in m.imgs" :key="j"><div class="slot " :class="{act: esActivo(m.imgs,j), has: U(m.imgs[j])}" @click="seleccionar(m.imgs,j)"
+            <div class="slots n1"><template x-for="(id, j) in m.imgs" :key="j"><div class="slot " :class="{act: esActivo(m.imgs,j), has: U(m.imgs[j])}" @click="seleccionar(m.imgs,j)"
   @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,m.imgs,j)">
   <template x-if="U(m.imgs[j])"><img :src="U(m.imgs[j])"></template>
-  <div class="slot-ph" x-show="!U(m.imgs[j])"><b>Imagen</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
-  <div class="slot-lbl" x-show="U(m.imgs[j])">Imagen</div>
+  <div class="slot-ph" x-show="!U(m.imgs[j])"><b>Layout</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(m.imgs[j])">Layout</div>
   <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(m.imgs,j)">📁 Elegir archivo</button>
   <button type="button" class="mini" x-show="m.imgs[j]" @click.stop="abrirRecorte(m.imgs,j)">✂ Recortar</button>
   <button type="button" class="mini danger" x-show="m.imgs[j]" @click.stop="quitar(m.imgs,j)">✕ Quitar</button></div>
 </div></template></div>
-            <template x-if="!m.pdf"><div>
-              <div class="lam-f"><button class="mini" x-show="m.imgs.length<4" @click="m.imgs.push(null)">＋ Otra imagen</button><button class="mini" x-show="m.imgs.length>1" @click="m.imgs.pop()">− Una imagen menos</button>
-                <span class="seg sm"><button :class="{on: m.ajuste!=='llenar'}" @click="m.ajuste='completa'">Completa</button><button :class="{on: m.ajuste==='llenar'}" @click="m.ajuste='llenar'">Llenar</button></span></div>
-              <textarea rows="3" x-model="m.notas" placeholder="Notas / consideraciones (opcional). Empieza un renglón con - para hacer viñeta.&#10;Ej.: - Se tendrían que demoler 5 árboles grandes."></textarea>
-            </div></template>
+            <div class="diseno">
+              <label class="chk sm"><input type="checkbox" x-model="m.fondo"> Fondo BAFAR (león)</label>
+              <span class="lbl-in">Alinear</span>
+              <span class="seg sm">
+                <button :class="{on: m.alinear==='izquierda'}" @click="m.alinear='izquierda'">◧ Izquierda</button>
+                <button :class="{on: m.alinear==='centro'}" @click="m.alinear='centro'">▣ Centro</button>
+                <button :class="{on: !m.alinear || m.alinear==='derecha'}" @click="m.alinear='derecha'">◨ Derecha</button></span>
+              <label class="escala">Tamaño <input type="range" min="40" max="100" step="2" x-model.number="m.escala"><b x-text="(m.escala||100)+'%'"></b></label>
+              <label class="mk-sel">🖼️ Marco <select x-model="m.marco"><template x-for="o in MARCOS" :key="o[0]"><option :value="o[0]" x-text="o[1]"></option></template></select></label>
+              <label class="chk sm"><input type="checkbox" x-model="m.sinBarra"> Sin título</label>
+              <button class="mini" @click="aplicarDisenoLayout(m)">Usar este diseño en todas</button>
+            </div>
           </div>
         </template>
-        <div class="card">
-          <h3 x-text="s.cons.tabla.titulo || (s.cons.tipo==='Local' ? '6. Proyección; Adecuaciones preliminares.' : '6. Proyección; Extras preliminares.')"></h3>
-          <label class="f">Título de la tabla<input x-model="s.cons.tabla.titulo" :placeholder="s.cons.tipo==='Local' ? '6. Proyección; Adecuaciones preliminares.' : '6. Proyección; Extras preliminares.'"></label>
-          <div class="paste">
-            <b>Pegar desde Excel:</b> en tu Excel selecciona las columnas <i>Concepto · Unidad · Cantidad · P.U. · Importe</i>, cópialas (<kbd>Ctrl</kbd>+<kbd>C</kbd>), da clic en el cuadro de abajo y pega (<kbd>Ctrl</kbd>+<kbd>V</kbd>).
-            <textarea rows="2" x-model="pegarTabla" placeholder="Pega aquí…" @paste="$nextTick(() => pegarExtras())"></textarea>
-          </div>
-          <div class="scroll-tbl"><table class="edit">
-            <tr><th>#</th><th>Concepto</th><th>Unidad</th><th>Cantidad</th><th>P.U.</th><th>Importe</th><th></th></tr>
-            <template x-for="(r,i) in s.cons.tabla.rows" :key="i"><tr>
-              <td x-text="i+1"></td><td><textarea rows="1" x-model="r.concepto"></textarea></td><td class="w60"><input x-model="r.unidad"></td>
-              <td class="w80"><input x-model="r.cantidad"></td><td class="w80"><input x-model="r.pu"></td>
-              <td class="w100"><input x-model="r.importe" :placeholder="money(slideHelpers.importe({cantidad:r.cantidad,pu:r.pu}))"></td>
-              <td class="w30"><button class="mini danger" @click="s.cons.tabla.rows.splice(i,1)">✕</button></td></tr></template>
-          </table></div>
-          <div class="row-h"><button class="mini" @click="s.cons.tabla.rows.push({concepto:'',unidad:'',cantidad:'',pu:'',importe:''})">＋ Agregar concepto</button>
-            <b>Total: <span x-text="money(totalExtras())"></span></b></div>
-          <div class="grid2">
-            <label class="f">Nota al final<input x-model="s.cons.tabla.nota"></label>
-            <label class="f">Conceptos por lámina<input type="number" min="3" max="14" x-model="s.cons.tabla.porLamina"></label>
-          </div>
+        <div class="add-row pm">
+          <button class="btn ghost" @click="agregarPaginaLayout()">＋ Agregar página</button>
+          <button class="btn ghost" @click="quitarPaginaLayout()">− Quitar última página</button>
         </div>
+
+        <!-- PÁGINAS DEL PDF DE PROYECTOS -->
+        <template x-if="s.cons.slides.length"><h3 class="sub-h">Páginas del PDF de Proyectos</h3></template>
+        <template x-for="(m, i) in s.cons.slides" :key="'p'+i">
+          <div class="card lam" :class="{off: !m.incluir}">
+            <div class="lam-h">
+              <span class="lam-n" x-text="m.sec"></span>
+              <label class="chk sm"><input type="checkbox" x-model="m.incluir"> Incluir</label>
+              <button class="mini" @click="mover(s.cons.slides,i,-1)">▲</button><button class="mini" @click="mover(s.cons.slides,i,1)">▼</button><button class="mini danger" @click="s.cons.slides.splice(i,1)">🗑</button>
+            </div>
+            <div class="lam-f"><label class="mk-sel">🖼️ Marco <select x-model="m.marco"><template x-for="o in MARCOS" :key="o[0]"><option :value="o[0]" x-text="o[1]"></option></template></select></label>
+              <button class="mini" @click="aplicarMarcoATodas(s.cons.slides, m.marco)">Usar este marco en todas</button></div>
+            <div class="slots n1"><template x-for="(id, j) in m.imgs" :key="j"><div class="slot " :class="{act: esActivo(m.imgs,j), has: U(m.imgs[j])}" @click="seleccionar(m.imgs,j)"
+  @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,m.imgs,j)">
+  <template x-if="U(m.imgs[j])"><img :src="U(m.imgs[j])"></template>
+  <div class="slot-ph" x-show="!U(m.imgs[j])"><b>Página</b><span>Da clic aquí y pega con <kbd>Ctrl</kbd>+<kbd>V</kbd><br>o arrastra la imagen</span></div>
+  <div class="slot-lbl" x-show="U(m.imgs[j])">Página</div>
+  <div class="slot-btns"><button type="button" class="mini" @click.stop="elegir(m.imgs,j)">📁 Elegir archivo</button>
+  <button type="button" class="mini" x-show="m.imgs[j]" @click.stop="abrirRecorte(m.imgs,j)">✂ Recortar</button>
+  <button type="button" class="mini danger" x-show="m.imgs[j]" @click.stop="quitar(m.imgs,j)">✕ Quitar</button></div>
+</div></template></div>
+          </div>
+        </template>
       </div></template>
       <div class="nav-btm"><button class="btn" @click="irA('generar')">Siguiente: Revisar y generar →</button></div>
     </section>

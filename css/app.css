@@ -169,3 +169,6 @@ table.calc td { padding: 4px 6px; border-bottom: 1px solid #e6ebf3; }
 table.calc td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.calc tr.sub td { font-weight: 700; background: #eef3fa; }
 table.calc tr.res td { font-weight: 700; background: #fff7c2; font-size: 15px; }
+
+.add-row.pm { display: flex; gap: 10px; }
+.sub-h { margin: 18px 0 8px; color: var(--navy); font-size: 15px; }

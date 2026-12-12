@@ -288,11 +288,9 @@
     }
     (s.viab || []).filter((m) => m.incluir !== false).forEach((m, i) => add('viabilidad', imageSlide(s, U, m, m.titulo), 'viab' + i));
     if (s.cons.tipo && s.cons.tipo !== 'Ninguna') {
-      (s.cons.slides || []).filter((m) => m.incluir !== false).forEach((m, i) => {
-        if (m.pdf) add('construccion', imageSlide(s, U, { imgs: m.imgs, sinBarra: true, ajuste: 'contain', marco: m.marco || 'sombra' }, ''), 'cpdf' + i);
-        else add('construccion', consSlide(s, U, m), 'cons' + i);
-      });
-      consTabla(s).forEach((h, i) => add('construccion', h, 'tab' + i));
+      (s.cons.layout || []).filter((m) => m.incluir !== false).forEach((m, i) => add('construccion', imageSlide(s, U, m, m.titulo || 'Layout tipo'), 'lay' + i));
+      (s.cons.slides || []).filter((m) => m.incluir !== false && m.pdf).forEach((m, i) =>
+        add('construccion', imageSlide(s, U, { imgs: m.imgs, sinBarra: true, ajuste: 'contain', marco: m.marco || 'sombra' }, ''), 'cpdf' + i));
     }
     return out;
   };

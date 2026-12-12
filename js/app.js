@@ -1,4 +1,7 @@
 // Lógica del formulario (Alpine.js)
+function nuevaPaginaLayout(img = null) {
+  return { titulo: 'Layout tipo', imgs: [img], incluir: true, fondo: true, alinear: 'derecha', escala: 100, marco: 'sombra', ajuste: 'completa', callouts: [] };
+}
 function nuevoEstado() {
   return {
     v: 1, marca: 'CMT',
@@ -27,7 +30,7 @@ function nuevoEstado() {
       { titulo: 'Expediente final de sitio', imgs: [null], ajuste: 'completa', incluir: true, sinBarra: true,
         callouts: [{ texto: '', resaltar: false, auto: 'renta' }, { texto: '', resaltar: true }] },
     ],
-    cons: { tipo: 'Terreno', titulo: '', slides: [], tabla: { titulo: '', rows: [], nota: 'PENDIENTE MECÁNICA DE SUELOS PARA DEFINIR MEJORAMIENTO DE TERRENO.', porLamina: 8 } },
+    cons: { tipo: 'Terreno', titulo: '', slides: [], layout: [nuevaPaginaLayout()], tabla: { titulo: '', rows: [], nota: 'PENDIENTE MECÁNICA DE SUELOS PARA DEFINIR MEJORAMIENTO DE TERRENO.', porLamina: 8 } },
   };
 }
 
@@ -59,7 +62,7 @@ function app() {
     // ---------- proyectos ----------
     nuevo(confirmar = true) {
       if (confirmar && !confirm('¿Empezar una presentación nueva? La actual queda guardada en "Mis presentaciones".')) return;
-      this.s = nuevoEstado(); this.draftId = 'p' + Date.now().toString(36); this.aplicarPlantillaCons('Terreno', false); this.normalizarMarcos(); this.paso = 'generales';
+      this.s = nuevoEstado(); this.draftId = 'p' + Date.now().toString(36); this.normalizarMarcos(); this.paso = 'generales';
       this.verMis = false;
     },
     nombreProyecto() { return [this.s.marca, this.s.portada.punto || this.s.lev.nombre || 'Sin nombre'].join(' · '); },
@@ -174,7 +177,16 @@ function app() {
     normalizarMarcos() {
       (this.s.mapas || []).forEach((x) => { if (!x.marco) x.marco = 'ninguno'; });
       (this.s.viab || []).forEach((x) => { if (!x.marco) x.marco = x.sinBarra ? 'sombra' : 'ninguno'; if (x.fondo === undefined) x.fondo = true; if (!x.alinear) x.alinear = 'derecha'; if (!x.escala) x.escala = 100; });
-      (this.s.cons.slides || []).forEach((x) => { if (!x.marco) x.marco = 'sombra'; });
+      const c = this.s.cons;
+      if (!c.layout) {
+        // borradores anteriores: las fotos de las láminas fijas pasan a páginas del Layout tipo
+        c.layout = [];
+        (c.slides || []).filter((x) => !x.pdf).forEach((x) => (x.imgs || []).filter(Boolean).forEach((id) => { const pg = nuevaPaginaLayout(id); pg.titulo = [x.sec, x.lab].filter(Boolean).join(' ').trim() || 'Layout tipo'; pg.marco = x.marco || 'sombra'; c.layout.push(pg); }));
+        if (!c.layout.length) c.layout = [nuevaPaginaLayout()];
+      }
+      c.slides = (c.slides || []).filter((x) => x.pdf);
+      c.slides.forEach((x) => { if (!x.marco) x.marco = 'sombra'; });
+      c.layout.forEach((x) => { if (!x.marco) x.marco = 'sombra'; if (x.fondo === undefined) x.fondo = true; if (!x.alinear) x.alinear = 'derecha'; if (!x.escala) x.escala = 100; });
     },
     // ---------- recorte ----------
     abrirRecorte(obj, key) { this.recorte = { obj, key, url: this.U(obj[key]), sel: null, drag: null }; },
@@ -230,8 +242,8 @@ function app() {
       if (/^lp|pastora/i.test(x.tipo || '') || x.marks['concepto.Pastora']) this.cambiarMarca('LP', false);
       else if (/cmt|carne/i.test(x.tipo || '') || x.marks['concepto.Carnemart']) this.cambiarMarca('CMT', false);
       if (!this.s.portada.punto && x.nombre) this.s.portada.punto = String(x.nombre);
-      if (x.marks['inmueble.Local'] && !x.marks['inmueble.Terreno']) this.aplicarPlantillaCons('Local', false);
-      else if (x.marks['inmueble.Terreno']) this.aplicarPlantillaCons('Terreno', false);
+      if (x.marks['inmueble.Local'] && !x.marks['inmueble.Terreno']) this.s.cons.tipo = 'Local';
+      else if (x.marks['inmueble.Terreno']) this.s.cons.tipo = 'Terreno';
       if (x.marks['inmueble.Propio']) this.s.cond.operacion = 'Compra';
     },
 
@@ -242,20 +254,32 @@ function app() {
       if (!z || /^zona (carnemart|la pastora)$/i.test(z)) this.s.portada.zona = m === 'LP' ? 'Zona La Pastora' : 'Zona Carnemart';
     },
     setMark(k, v) { if (this.s.lev.marks[k] === v || (v === true && this.s.lev.marks[k])) delete this.s.lev.marks[k]; else this.s.lev.marks[k] = v; this.s.lev.marks = { ...this.s.lev.marks }; },
-    aplicarPlantillaCons(tipo, preguntar = true) {
-      const c = this.s.cons;
-      if (tipo === 'Ninguna') { c.tipo = tipo; return; }
-      const prev = {}; (c.slides || []).forEach((x) => { if (x.key) prev[x.key] = x; });
-      const conDatos = (c.slides || []).some((x) => (x.imgs || []).some(Boolean) || (x.notas || '').trim());
-      if (preguntar && conDatos && c.tipo !== tipo && !confirm(`¿Cambiar la sección de construcción a "${tipo}"? Las fotos que ya subiste se conservan donde coincidan.`)) return;
-      c.tipo = tipo;
-      const pdfs = (c.slides || []).filter((x) => x.pdf);
-      c.slides = CONS_TEMPLATES[tipo].map((t) => {
-        const o = prev[t.key];
-        const imgs = Array.from({ length: t.n }, (_, i) => (o && o.imgs ? o.imgs[i] : null) || null);
-        return { key: t.key, sec: t.sec, lab: t.lab, n: t.n, imgs, notas: o ? o.notas : '', ajuste: o ? o.ajuste : 'completa', marco: o?.marco || 'sombra', incluir: true };
-      }).concat(pdfs);
+    aplicarPlantillaCons(tipo) {
+      // Ya no hay láminas fijas: el tipo sólo define si la sección sale o no. Se conservan las páginas del PDF de Proyectos.
+      const c = this.s.cons; c.tipo = tipo;
+      c.slides = (c.slides || []).filter((x) => x.pdf);
+      if (!c.layout || !c.layout.length) c.layout = [nuevaPaginaLayout()];
     },
+    agregarPaginaLayout() { this.s.cons.layout.push(nuevaPaginaLayout()); },
+    quitarPaginaLayout() { const L = this.s.cons.layout; if (L.length > 1) L.pop(); else L[0].imgs = [null]; },
+    async subirLayout(files) {
+      const L = this.s.cons.layout; const vacia = () => L.find((p) => !(p.imgs || []).some(Boolean));
+      for (const f of files) {
+        if (/pdf$/i.test(f.name) || f.type === 'application/pdf') {
+          try {
+            const pages = await Importers.pdfPages(f, (i, n) => { this.ocupado = `Leyendo PDF… página ${i} de ${n}`; });
+            for (const b of pages) { const id = await this.guardarImagen(b); const v = vacia(); if (v) v.imgs = [id]; else L.push(nuevaPaginaLayout(id)); }
+            this.msg(`Listo: agregué ${pages.length} página(s) del PDF al Layout tipo.`);
+          } catch (e) { console.error(e); this.msg('No pude leer ese PDF.', 'err'); }
+        } else if (f.type.startsWith('image/')) {
+          this.ocupado = 'Cargando imagen…';
+          try { const id = await this.guardarImagen(f); const v = vacia(); if (v) v.imgs = [id]; else L.push(nuevaPaginaLayout(id)); }
+          catch (e) { this.msg('No se pudo cargar la imagen: ' + e.message, 'err'); }
+        }
+      }
+      this.ocupado = '';
+    },
+    aplicarDisenoLayout(m) { this.s.cons.layout.forEach((x) => { x.fondo = m.fondo; x.alinear = m.alinear; x.escala = m.escala; x.marco = m.marco; }); this.msg('Diseño aplicado a todas las páginas del Layout tipo.'); },
     rentaCallout() {
       const o = slideHelpers.num(this.s.cond.rentaOriginal), n = slideHelpers.num(this.s.cond.rentaNegociada);
       if (!o || !n || o === n) return '';
