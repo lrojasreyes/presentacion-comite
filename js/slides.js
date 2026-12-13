@@ -165,6 +165,23 @@
     const defs = opts.excel ? `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a7fb8"/><stop offset=".55" stop-color="#1f5f93"/><stop offset="1" stop-color="#174a73"/></linearGradient></defs>` : '';
     return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">${defs}${ax}${g}</svg>`;
   }
+  // Calcula el ancho de la columna derecha para que las imágenes llenen todo el alto
+  const BODY_W = 1285, BODY_H = 640, GAP = 14;
+  function autoImgs(U, D, a, b) {
+    const ids = [a, b].filter((id) => id && U(id));
+    if (!ids.length) return { html: '', w: 0 };
+    const ar = ids.map((id) => { const d = D && D(id); return d && d.w && d.h ? d.w / d.h : 1.5; });
+    const H = BODY_H - (ids.length - 1) * GAP;
+    let W = H / ar.reduce((t, r) => t + 1 / r, 0);
+    const minW = 260, maxW = BODY_W - 18 - 500;
+    W = Math.max(minW, Math.min(maxW, W));
+    const hs = ar.map((r) => W / r);
+    const tot = hs.reduce((t, h) => t + h, 0) + (ids.length - 1) * GAP;
+    const k = tot > BODY_H ? (BODY_H - (ids.length - 1) * GAP) / (tot - (ids.length - 1) * GAP) : 1; // si son muy altas, se reducen
+    const w = Math.round(W * k);
+    const html = `<div class="ind-r auto" style="flex:0 0 ${w}px;width:${w}px">${ids.map((id, i) => `<img src="${U(id)}" style="width:${w}px;height:${Math.round(hs[i] * k)}px">`).join('')}</div>`;
+    return { html, w };
+  }
   function rightImgs(U, a, b) {
     const A = a && U(a), B = b && U(b);
     if (!A && !B) return '';
@@ -176,11 +193,14 @@
     const head = rows.slice(0, n - 1); const rest = rows.slice(n - 1).reduce((a, r) => a + r.v, 0);
     return [...head, { l: otrosLabel, v: rest }];
   }
-  function indicadores(s, U) {
+  function indicadores(s, U, D) {
     const d = s.ind;
+    const R = autoImgs(U, D, d.imgA, d.imgB);
+    const leftW = BODY_W - (R.w ? R.w + 18 : 0);
+    const angosto = leftW < 760, muyAngosto = leftW < 620;
     const rows = topRows(d.giros, 22);
     const total = (d.giros || []).reduce((a, r) => a + (num(r.v) || 0), 0);
-    const hasR = (d.imgA && U(d.imgA)) || (d.imgB && U(d.imgB));
+    const hasR = !!R.w;
     const conteo = num(d.conteo) ? fmt(d.conteo) : '-';
     // Comparativo con la misma cuadrícula y colores del Excel origen
     const comp = `<table class="cmpx">
@@ -192,11 +212,15 @@
       <tr class="p"><td>Población Localidad</td><td>${fmt(d.pobLocalidad)}</td><td></td><td></td></tr></table>`;
     const tbl = `<table class="pvx"><tr class="h"><th>Etiquetas de fila</th><th>Suma de Cantidad</th></tr>${rows.map((r) => `<tr><td>${esc(r.l)}</td><td>${fmt(r.v)}</td></tr>`).join('')}
       <tr class="t"><td>Total general</td><td>${fmt(total)}</td></tr></table>`;
-    const cw = hasR ? 470 : 700;
-    return `<div class="slide std">${frame}<div class="bd indx${hasR ? '' : ' nor'}">
+    // la tabla y la gráfica se reparten el espacio que deja la imagen
+    const tblW = Math.round((leftW - 22) * (hasR ? 0.44 : 0.42));
+    const cw = Math.max(200, leftW - 22 - tblW - 26);
+    const lblW = Math.round(Math.min(175, cw * 0.38));
+    const cls = `indx${hasR ? '' : ' nor'}${angosto ? ' ang' : ''}${muyAngosto ? ' mang' : ''}`;
+    return `<div class="slide std">${frame}<div class="bd ${cls}">
       <div class="ix-l">${comp}
-        <div class="ix-row"><div class="ix-t">${tbl}</div><div class="ix-g">${barChart(rows, cw, 445, { labelW: 175, reverse: true, excel: true })}</div></div>
-      </div>${rightImgs(U, d.imgA, d.imgB)}
+        <div class="ix-row" style="grid-template-columns:${tblW}px 1fr"><div class="ix-t">${tbl}</div><div class="ix-g">${barChart(rows, cw, 445, { labelW: lblW, cut: Math.max(14, Math.round(lblW / 6.2)), reverse: true, excel: true })}</div></div>
+      </div>${R.html}
       </div>${footer(s, 'Indicadores')}</div>`;
   }
   function calles(s, U) {
@@ -273,13 +297,13 @@
   function importe(r) { const i = num(r.importe); if (i !== null) return i; const c = num(r.cantidad), p = num(r.pu); return c !== null && p !== null ? c * p : null; }
 
   // ---------- Armado ----------
-  window.buildSlides = function (s, U) {
+  window.buildSlides = function (s, U, D) {
     const out = [];
     const add = (sec, html, key) => { if (html) out.push({ sec, html, key }); };
     if (s.incluir.portada) add('generales', portada(s), 'portada');
     if (s.incluir.condiciones) add('condiciones', condiciones(s), 'condiciones');
     (s.mapas || []).filter((m) => m.incluir !== false).forEach((m, i) => add('mapas', imageSlide(s, U, m, m.titulo), 'mapa' + i));
-    if (s.incluir.indicadores) add('indicadores', indicadores(s, U), 'ind1');
+    if (s.incluir.indicadores) add('indicadores', indicadores(s, U, D), 'ind1');
     if (s.incluir.calles) add('indicadores', calles(s, U), 'ind2');
     if (s.incluir.caracteristicas) {
       add('inmueble', caracteristicas(s, U), 'car');

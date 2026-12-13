@@ -47,7 +47,7 @@
     <template x-for="p in pasos" :key="p.k">
       <button class="step" :class="{on: paso===p.k}" @click="irA(p.k)"><span class="n" x-text="p.i"></span><span x-text="p.t"></span></button>
     </template>
-    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.8</small></div>
+    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.9</small></div>
   </nav>
 
   <!-- Formulario -->
@@ -277,6 +277,7 @@
       </div>
       <div class="card">
         <h3>Imágenes del lado derecho <small class="muted">(mapa del polígono, análisis NSE, análisis de sitio)</small></h3>
+        <p class="muted">Pueden ser anchas o angostas: la columna toma el ancho necesario para que llenen todo el alto, y la tabla y la gráfica se acomodan solas en el espacio que queda.</p>
         <div class="slots n2"><div class="slot " :class="{act: esActivo(s.ind,'imgA'), has: U(s.ind['imgA'])}" @click="seleccionar(s.ind,'imgA')"
   @dragover.prevent="$el.classList.add('drag')" @dragleave="$el.classList.remove('drag')" @drop.prevent="$el.classList.remove('drag'); soltar($event,s.ind,'imgA')">
   <template x-if="U(s.ind['imgA'])"><img :src="U(s.ind['imgA'])"></template>

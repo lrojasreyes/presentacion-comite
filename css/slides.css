@@ -160,6 +160,17 @@ table.pvx tr.t td { background: #ddebf7; font-weight: 700; border-top: 1px solid
 .ix-g .chart .bl, .ix-g .chart .bv { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 14px; fill: #404040; }
 .ix-g .chart .gl { stroke: #d9d9d9; }
 
+/* columna de imágenes adaptable */
+.indx .ind-r.auto { gap: 14px; justify-content: center; align-items: flex-end; }
+.indx .ind-r.auto img { flex: 0 0 auto; max-height: none; object-fit: cover; border-radius: 12px; }
+.indx.ang table.cmpx { font-size: 13.5px; width: 100%; }
+.indx.ang table.pvx { font-size: 12.5px; }
+.indx.ang .ix-row { gap: 14px; }
+.indx.mang table.cmpx { font-size: 12px; }
+.indx.mang table.cmpx th, .indx.mang table.cmpx td { padding: 1px 5px; height: 21px; }
+.indx.mang table.pvx { font-size: 11.5px; }
+.indx.mang .ix-g .chart .bl, .indx.mang .ix-g .chart .bv { font-size: 12px; }
+
 /* características */
 .car { display: flex; gap: 22px; padding: 14px 18px 10px 26px; }
 .car-l { flex: 0 0 52%; display: flex; flex-direction: column; gap: 14px; min-height: 0; }

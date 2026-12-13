@@ -45,7 +45,7 @@ const SEC_PASO = { generales: 'generales', condiciones: 'condiciones', levantami
 
 function app() {
   return {
-    s: nuevoEstado(), pasos: PASOS, paso: 'generales', urls: {}, draftId: null, drafts: [], verMis: false,
+    s: nuevoEstado(), pasos: PASOS, paso: 'generales', urls: {}, dims: {}, draftId: null, drafts: [], verMis: false,
     activo: null, recorte: null, MARCOS: [['ninguno', 'Sin marco'], ['linea', 'Línea azul'], ['sombra', 'Sombra'], ['redondo', 'Esquinas redondas'], ['marco', 'Marco blanco']], aviso: '', avisoTipo: 'ok', ocupado: '', zoom: 0.42, guardado: '', pegarTabla: '', ayudaPdf: false,
     LEV_GROUPS, LEV_GENERALES, LEV_OPERACIONES, ESTRATEGIAS, MAPA_TIPOS, VIAB_TIPOS, LOGOS, CONS_TEMPLATES,
 
@@ -85,8 +85,9 @@ function app() {
     },
     idsUsados(obj = this.s) { const out = new Set(); JSON.stringify(obj, (k, v) => { if (typeof v === 'string' && v.startsWith('img_')) out.add(v); return v; }); return [...out]; },
     async cargarImagenes() {
-      for (const id of this.idsUsados()) if (!this.urls[id]) { const b = await Store.getImage(id); if (b) this.urls[id] = URL.createObjectURL(b); }
+      for (const id of this.idsUsados()) if (!this.urls[id]) { const b = await Store.getImage(id); if (b) { this.urls[id] = URL.createObjectURL(b); this.medir(id); } }
     },
+    medir(id) { const im = new Image(); im.onload = () => { this.dims[id] = { w: im.naturalWidth, h: im.naturalHeight }; }; im.src = this.urls[id]; },
     async exportar() {
       this.ocupado = 'Preparando archivo…';
       const imgs = {};
@@ -98,7 +99,7 @@ function app() {
     async importarProyecto(file) {
       try {
         const d = JSON.parse(await file.text()); if (d.tipo !== 'presentacion-comite') throw 0;
-        for (const [id, du] of Object.entries(d.imgs || {})) { const b = await (await fetch(du)).blob(); await Store.putImage(id, b); this.urls[id] = URL.createObjectURL(b); }
+        for (const [id, du] of Object.entries(d.imgs || {})) { const b = await (await fetch(du)).blob(); await Store.putImage(id, b); this.urls[id] = URL.createObjectURL(b); this.medir(id); }
         this.draftId = 'p' + Date.now().toString(36); this.s = Object.assign(nuevoEstado(), d.state); this.normalizarMarcos(); await this.guardar(); this.msg('Presentación abierta.');
       } catch (e) { this.msg('Ese archivo no es una presentación guardada desde esta app.', 'err'); }
     },
@@ -112,7 +113,7 @@ function app() {
       try { blob = await conLimite(Importers.image(fileOrBlob), 20000, 'Tardó demasiado en procesar la imagen'); }
       catch (e) { console.warn('Se usa la imagen original:', e); blob = fileOrBlob; }
       const id = 'img_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-      this.urls[id] = URL.createObjectURL(blob);
+      this.urls[id] = URL.createObjectURL(blob); this.medir(id);
       try { await conLimite(Store.putImage(id, blob), 10000, 'El navegador no respondió al guardar'); }
       catch (e) { console.warn(e); this.msg('La imagen sí se puso, pero este navegador no la pudo guardar para después (' + e.message + '). Usa "Guardar archivo" antes de cerrar.', 'err'); }
       return id;
@@ -298,7 +299,7 @@ function app() {
       (s.viab || []).forEach((v) => (v.callouts || []).forEach((c) => { if (c.auto === 'renta' && !c.texto) c.texto = this.rentaCallout(); }));
       return s;
     },
-    get laminas() { return buildSlides(this.estadoParaLaminas, (id) => this.U(id)); },
+    get laminas() { return buildSlides(this.estadoParaLaminas, (id) => this.U(id), (id) => this.dims[id]); },
     get laminasPaso() {
       const all = this.laminas; if (this.paso === 'generar') return all;
       const sec = SEC_PASO[this.paso]; return all.filter((l) => l.sec === sec);
