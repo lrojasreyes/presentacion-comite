@@ -246,7 +246,7 @@
     const rows = [['Tipo Operación', d.operacion || (s.cond.operacion === 'Compra' ? 'Compra' : 'Renta')],
       ['Superficie Actual', d.superficie], ['Frente', d.frente], ['Fondo', d.fondo]].filter((r) => r[1]);
     const link = d.ubicacion ? `<div><b>Ubicación:</b> <a href="${esc(d.ubicacion)}">${esc(d.ubicacion)}</a></div>` : '';
-    const has = [d.imgSat, d.img1, d.img2].some((x) => x && U(x)) || rows.length;
+    const has = [d.imgSat, d.img1, d.img2].some((x) => x && U(x)) || [d.superficie, d.frente, d.fondo, d.ubicacion].some((x) => x && String(x).trim());
     if (!has) return null;
     const r1 = d.img1 && U(d.img1), r2 = d.img2 && U(d.img2);
     return `<div class="slide std">${frame}<div class="bd car">

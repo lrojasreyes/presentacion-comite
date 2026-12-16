@@ -320,6 +320,29 @@ function app() {
       const t = document.title; document.title = this.nombreArchivo();
       setTimeout(() => { window.print(); document.title = t; }, 150);
     },
+    // PowerPoint: cada lámina se toma como imagen de alta calidad (se ve idéntica al PDF)
+    async descargarPptx() {
+      const lams = this.laminas;
+      if (!lams.length) { this.msg('Todavía no hay láminas para exportar.', 'err'); return; }
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-20000px;top:0;width:1333px;height:750px;overflow:hidden;';
+      document.body.appendChild(host);
+      try {
+        const pptx = new PptxGenJS();
+        pptx.layout = 'LAYOUT_WIDE'; pptx.title = this.nombreArchivo(); pptx.company = 'Grupo BAFAR · Expansión';
+        for (const [i, l] of lams.entries()) {
+          this.ocupado = `Preparando PowerPoint… lámina ${i + 1} de ${lams.length}`;
+          host.innerHTML = l.html; const el = host.firstElementChild;
+          await Promise.all([...host.querySelectorAll('img')].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })));
+          const data = await htmlToImage.toJpeg(el, { quality: 0.92, pixelRatio: 2, width: 1333, height: 750, backgroundColor: '#ffffff' });
+          pptx.addSlide().addImage({ data, x: 0, y: 0, w: 13.333, h: 7.5 });
+        }
+        this.ocupado = 'Guardando archivo…';
+        await pptx.writeFile({ fileName: this.nombreArchivo() + '.pptx' });
+        this.msg(`Listo: se descargó ${this.nombreArchivo()}.pptx con ${lams.length} láminas. Búscalo en tu carpeta de Descargas.`);
+      } catch (e) { console.error(e); this.msg('No se pudo crear el PowerPoint: ' + (e.message || e), 'err'); }
+      finally { host.remove(); this.ocupado = ''; }
+    },
     irA(p) { this.paso = p; this.activo = null; this.$nextTick(() => { document.querySelector('.form')?.scrollTo(0, 0); this.ajustarZoom(); }); },
     sig(d) { const i = this.pasos.findIndex((p) => p.k === this.paso); const j = Math.min(this.pasos.length - 1, Math.max(0, i + d)); this.irA(this.pasos[j].k); },
     msg(t, tipo = 'ok') { this.aviso = t; this.avisoTipo = tipo; clearTimeout(this._mt); this._mt = setTimeout(() => (this.aviso = ''), tipo === 'err' ? 9000 : 6000); },

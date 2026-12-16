@@ -172,3 +172,6 @@ table.calc tr.res td { font-weight: 700; background: #fff7c2; font-size: 15px; }
 
 .add-row.pm { display: flex; gap: 10px; }
 .sub-h { margin: 18px 0 8px; color: var(--navy); font-size: 15px; }
+
+.dl-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 6px 0 8px; }
+.btn.ppt { background: #c43e1c; }

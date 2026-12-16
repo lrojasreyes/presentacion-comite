@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="css/app.css">
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/pdf.min.js"></script>
+<script src="vendor/html-to-image.js"></script>
+<script src="vendor/pptxgen.bundle.js"></script>
 <script src="js/schema.js"></script>
 <script src="js/store.js"></script>
 <script src="js/importers.js"></script>
@@ -47,7 +49,7 @@
     <template x-for="p in pasos" :key="p.k">
       <button class="step" :class="{on: paso===p.k}" @click="irA(p.k)"><span class="n" x-text="p.i"></span><span x-text="p.t"></span></button>
     </template>
-    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 1.9</small></div>
+    <div class="steps-foot">Todo se guarda solo en este navegador mientras trabajas.<br><small>Versión 2.0</small></div>
   </nav>
 
   <!-- Formulario -->
@@ -549,8 +551,12 @@
       <h2>⑨ Revisar y generar el PDF</h2>
       <div class="card">
         <div class="big-n"><b x-text="laminas.length"></b> láminas listas</div>
-        <div class="muted">Nombre del archivo: <code x-text="nombreArchivo() + '.pdf'"></code></div>
-        <button class="btn huge" @click="ayudaPdf = true">📄 Generar PDF</button>
+        <div class="muted">Nombre del archivo: <code x-text="nombreArchivo()"></code></div>
+        <div class="dl-row">
+          <button class="btn huge" @click="ayudaPdf = true">📄 Generar PDF</button>
+          <button class="btn huge ppt" @click="descargarPptx()">📊 Descargar PowerPoint</button>
+        </div>
+        <p class="muted">El PowerPoint trae cada lámina igual que en el PDF (como imagen de alta calidad). Ahí puedes reordenarlas, ocultarlas o escribir encima para presentar. Se descarga directo a tu carpeta de <b>Descargas</b>.</p>
       </div>
       <div class="card hint">Revisa las láminas a la derecha. Si algo no te gusta, regresa al paso con los botones de la izquierda; los cambios se ven al instante.</div>
     </section>
